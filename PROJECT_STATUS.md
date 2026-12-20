@@ -58,8 +58,8 @@ Audited 20 Dec 2026 on the development machine (Windows 11).
 
 1. **JDK 26 vs. Java 25 target** — mitigated by `--release 25`; if a library breaks on JDK 26 at build time, install Temurin 25.
 2. **TypeScript 7** (native compiler) is new; if tooling (e.g. typescript-eslint) lags, pin TypeScript 5.9.x for Phase 1. Decided at build time with evidence.
-3. **LLM provider and key** — needed at Phase 5; your decision (paid service).
-4. **Personal data** — NOVA will hold personal finance and documents. Data sent to an external LLM must be disclosed and consented in-app (designed in SYSTEM_DESIGN §5).
+3. **Free-only constraint (decided 20 Dec 2026)** — AI runs locally via Ollama; hosting is local Docker, with an optional free-tier VM for a public demo; no AWS by default. Trade-off: a small local model on a 16 GB, CPU-only laptop is slower and less capable than paid models. See ARCHITECTURE §5.
+4. **Personal data** — NOVA will hold personal finance and documents. With a local model nothing leaves the machine; any external provider would need in-app disclosure and opt-in (SYSTEM_DESIGN §5).
 5. **Repository visibility** — private. Make it public only when you decide, after checking that no personal data or keys have ever been committed.
 
 ## Phase history

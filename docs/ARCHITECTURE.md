@@ -10,8 +10,10 @@
 | Events | **Kafka with a transactional outbox** | Writes and their events commit atomically in Postgres; a relay publishes the outbox to Kafka. Consumers are idempotent (processed-event table keyed by event id). |
 | Cache / rate limits | **Redis** | Read-through caching of dashboards, LLM rate limiting, short-lived workflow locks. |
 | Spark / Airflow | **Not planned** | Per-user data volume is small (thousands of rows, not billions). Kafka consumers + scheduled Spring jobs cover ingestion, validation and enrichment. Revisit only if a batch workload provably outgrows a single JVM. |
-| Kubernetes | **Not planned** | Docker Compose locally; a managed container service (AWS ECS Fargate) in production. K8s operational cost is not justified for one app + one ML service. |
-| Terraform | **Yes, Phase 10** | Reproducible AWS infrastructure (VPC, RDS, ElastiCache, MSK or self-hosted Kafka, ECS). |
+| Kubernetes | **Not planned** | Docker Compose locally and on any demo VM. K8s operational cost is not justified for one app + one ML service. |
+| Cost | **₹0 — free-only constraint** | Every component must be free to run. No paid APIs, no paid managed cloud services. See §6. |
+| AI model | **Local, via Ollama** (default) | Free and private: personal finance and documents never leave the machine. Accessed through Spring AI's provider-agnostic interface, so a hosted provider can be swapped in later by config only. |
+| Hosting | **Local Docker Compose; optional free-tier VM for a public demo** | AWS is not free long-term (see §6). Terraform is used only if a free-tier VM is adopted. |
 
 ## 2. High-level view
 
@@ -34,8 +36,8 @@
                  │+ pgvector│ │          │ │         │   │ (FastAPI)      │
                  └──────────┘ └──────────┘ └─────────┘   └────────────────┘
                                                 │
-                                       LLM provider (external, Phase 5,
-                                       provider not yet chosen)
+                                       Ollama on the host (local LLM +
+                                       embeddings, Phase 5, free)
 ```
 
 ## 3. Backend module boundaries
@@ -66,6 +68,21 @@ Each module is a top-level package under `one.nova` (final package name confirme
 - **Secrets**: environment variables only; `.env` is git-ignored; `.env.example` documents names.
 - **Finance safety**: no payment initiation code paths exist. Bank-account connections are out of scope until the user explicitly authorises a specific provider.
 
-## 5. Runtime versions
+## 5. Free-only constraint (decided 20 Dec 2026)
+
+**AI.** Development machine: Intel Core Ultra 5 125H, 15.6 GB RAM, integrated Intel Arc GPU (no NVIDIA). That runs small quantised models on CPU:
+- Chat / tool calling: a ~3–4B-parameter instruct model (exact model picked in Phase 5 by testing tool-calling accuracy on NOVA's own tool set).
+- Embeddings: a small local embedding model (e.g. `nomic-embed-text`); the pgvector dimension is fixed once it is chosen.
+- Expect a few seconds per answer and weaker multi-step planning than large hosted models. The design compensates: deterministic Java handles validation, scheduling maths, conflict detection and permissions; the model only chooses tools and writes text.
+- Memory budget: Docker stack (~4–5 GB) + model (~3 GB) fits in 16 GB, but not alongside heavy browser/IDE use. Ollama runs on the host, not in Docker, to keep the Docker allotment unchanged.
+- A free hosted API tier can be added as an optional, opt-in provider. Free tiers commonly allow the provider to use submitted data, so it stays off for personal documents unless the user explicitly enables it.
+
+**Hosting.**
+- Default: everything runs locally with Docker Compose — ₹0.
+- CI: GitHub Actions free minutes for private repositories.
+- Public demo (optional, Phase 10): a free-tier VM (Oracle Cloud Always Free ARM is the leading candidate because its RAM can hold Postgres + Redis + Kafka + app). Free-tier terms and capacity must be re-checked at Phase 10 — they change, and sign-up usually needs a card for identity verification.
+- AWS: new-account free usage is credit-based and time-limited, and managed Kafka/RDS/ECS bill after that — so AWS is **not** the target. AWS deployment docs may be written as an optional path, never as the default.
+
+## 6. Runtime versions
 
 See [PROJECT_STATUS.md](../PROJECT_STATUS.md#environment) for what is installed and the verified versions chosen.
