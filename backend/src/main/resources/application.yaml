@@ -1,0 +1,86 @@
+spring:
+  application:
+    name: nova-backend
+  profiles:
+    default: dev
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc.time_zone: UTC
+  flyway:
+    locations: classpath:db/migration
+  docker:
+    compose:
+      file: ../compose.yaml
+      lifecycle-management: start-only
+  servlet:
+    multipart:
+      max-file-size: 15MB
+      max-request-size: 16MB
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  error:
+    include-stacktrace: never
+  shutdown: graceful
+
+nova:
+  security:
+    # HMAC secret for signing access tokens. Required; at least 32 bytes. Set JWT_SECRET in your environment.
+    jwt-secret: ${JWT_SECRET:}
+    access-token-ttl: 15m
+    refresh-token-ttl: 30d
+    refresh-cookie-secure: true
+    allowed-origins: http://localhost:5173
+    login-max-failures: 5
+    login-failure-window: 15m
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+nova:
+  security:
+    # Dev-only fallback so the app starts without setup. Never used outside the dev profile.
+    jwt-secret: ${JWT_SECRET:dev-only-insecure-secret-change-me-0123456789abcdef}
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  docker:
+    compose:
+      enabled: false
+logging:
+  structured:
+    format:
+      console: ecs

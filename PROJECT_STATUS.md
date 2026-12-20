@@ -2,7 +2,49 @@
 
 _Last updated: 20 Dec 2026_
 
-## Current phase: 1 — UI foundation ✅ PASS
+## Current phase: 2 — Backend foundation ✅ PASS
+
+## Checkpoint 2 report
+
+**PHASE:** 2 — Java backend foundation
+
+**COMPLETED FEATURES:**
+- Spring Boot 4.2.1 on Java 25 (LTS) in `backend/`, Maven Wrapper (no global Maven needed). Modular package layout `app.nova.<module>.{api,application,domain,infrastructure}` plus `shared`.
+- PostgreSQL 17 + pgvector via root `compose.yaml` (host port **5442** — 5432–5437 are used by other projects on this machine). Spring Boot starts it automatically on `spring-boot:run`.
+- Flyway migration `V1__identity.sql`: `app_user` (citext unique email, checks), `refresh_token` (hashed, family, rotation link), `consent_record`. Hibernate `ddl-auto=validate`.
+- Auth: registration, login, refresh, logout. Argon2id password hashing; HS256 access tokens (15 min); opaque refresh tokens (30 days) stored only as SHA-256 hashes, sent in an `HttpOnly; Secure; SameSite=Strict` cookie scoped to `/api/v1/auth`; rotation on every refresh with **reuse detection** (replaying an old token revokes the whole login family); row lock prevents double rotation.
+- Login protection: generic error message for wrong password vs. unknown email, constant-time comparison against a dummy hash, 5 failures / 15 min per email → 429.
+- Account: `GET/PATCH/DELETE /api/v1/me` (delete cascades to all user data).
+- RFC 9457 Problem Details for every error (incl. 401/403 from the security layer) with correlation id; `X-Correlation-Id` header on every response; no stack traces.
+- Security headers (CSP `default-src 'none'`, no-referrer, nosniff, frame deny), CORS limited to the frontend origin, stateless sessions.
+- Actuator health/info public; everything else authenticated. Structured ECS JSON logs in `prod` profile. Swagger UI at `/swagger-ui` in `dev` only. UTC everywhere on the server.
+- App refuses to start without a ≥32-byte `JWT_SECRET` outside the dev profile.
+
+**TEST RESULTS:**
+- Java compilation: pass (JDK 25.0.2)
+- Unit tests: 5/5 (UUIDv7 format/uniqueness/ordering, login limiter window and reset, JWT secret validation)
+- Integration tests (Testcontainers, real pgvector Postgres, full HTTP): **12/12** — register + cookie flags, case-insensitive duplicate email, field-level validation errors, login success/generic failure, rate limiting, missing/tampered/garbage tokens → 401, refresh rotation + reuse detection, logout revocation, profile update + bad timezone, account deletion, security headers + health
+- Architecture tests (ArchUnit): 4/4 — shared ↛ modules, controllers ↛ repositories, domain ↛ web, no cross-module infrastructure access
+- Database: migration applied cleanly on a fresh database; Hibernate schema validation passes
+- API (live server): health UP, register 201 with correct cookie, `/me` 200 with token / 401 problem JSON without, Swagger 200, OpenAPI lists all 5 paths
+- Backend log during smoke test: 0 errors, 0 warnings
+- Frontend: unchanged since Phase 1
+
+**Issues found and fixed during verification:**
+- Spring Boot `4.2.1.RELEASE` (from start.spring.io metadata) does not exist on Maven Central → `4.2.1`.
+- Docker Desktop had stopped → restarted.
+- Postgres rejected the JVM's Windows timezone name `Asia/Calcutta` → server and tests pinned to UTC.
+- Port conflicts with other local projects → NOVA uses 5442 (and reserves 6392 Redis, 9094 Kafka, 8020 ML).
+- Spring Boot didn't recognise the pgvector image as Postgres → compose service label.
+
+**STATUS:** PASS
+
+**UNRESOLVED ISSUES:**
+- Your Windows user variable `JAVA_HOME` is set to `C:\Program Files\Java\jdk-25.0.2\bin` (it should not end in `\bin`), which breaks Maven. Commands here set it per run; fix it in Windows settings to run `mvnw` yourself (see README).
+- Login limiter is in-memory (single instance) until Redis in Phase 4.
+
+**NEXT STEPS:** Phase 3 — Tasks, Calendar, Finance, Documents; connect the frontend.
+
 
 ## Checkpoint 1 report
 
@@ -72,7 +114,7 @@ Audited 20 Dec 2026 on the development machine (Windows 11).
 |---|---|---|
 | Git | 2.53.0 | ✅ |
 | GitHub CLI | 2.106.1, logged in as `shreya28` | ✅ |
-| JDK | 26.0.1 | Spring Initializr offers Java 17/21/25/27 for Boot 4.2. **Plan: compile with `--release 25` (LTS) on JDK 26; run on a Java 25 image in Docker.** |
+| JDK | 26.0.1 and **25.0.2** (both in `C:\\Program Files\\Java`) | Spring Initializr offers Java 17/21/25/27 for Boot 4.2. **Plan: compile with `--release 25` (LTS) on JDK 26; run on a Java 25 image in Docker.** |
 | Maven / Gradle | not installed | Use the Maven Wrapper (`mvnw`) committed to the repo — no global install needed. |
 | Spring Boot | latest GA 4.2.1 (start.spring.io) | Target for Phase 2 |
 | Node / npm | 24.18.0 / 11.16.0 | ✅ |
@@ -97,3 +139,4 @@ Audited 20 Dec 2026 on the development machine (Windows 11).
 |---|---|---|
 | 0 | PASS | 20 Dec 2026 |
 | 1 | PASS | 20 Dec 2026 |
+| 2 | PASS | 20 Dec 2026 |

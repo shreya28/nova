@@ -1,0 +1,26 @@
+# Local development infrastructure. Start with:  docker compose up -d
+# The backend also starts it automatically on `mvnw spring-boot:run` (Spring Boot Docker Compose support).
+name: nova
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    labels:
+      # Lets Spring Boot's Docker Compose support recognise this pgvector image as PostgreSQL.
+      org.springframework.boot.service-connection: postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-nova}
+      POSTGRES_USER: ${POSTGRES_USER:-nova}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nova-local-dev}
+    ports:
+      - '127.0.0.1:5442:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-nova} -d ${POSTGRES_DB:-nova}']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres-data:
