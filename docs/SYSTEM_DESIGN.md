@@ -43,7 +43,7 @@ Every step writes a `pipeline_step_run` row (step, input ref, output ref, status
 | Write + event atomicity | Transactional outbox |
 | Duplicate delivery | `processed_event(consumer, event_id)` primary key; consumer work + insert in one transaction |
 | Poison messages | Bounded retries → DLT → visible in UI, replayable |
-| LLM failures/timeouts | Timeouts, circuit breaker (Resilience4j), graceful "AI unavailable" UI; core features never depend on the LLM |
+| LLM failures/timeouts | Provider failover chain by data class (ARCHITECTURE §5), per-provider timeouts and circuit breakers (Resilience4j), graceful "AI unavailable" UI; core features never depend on the LLM |
 | ML service down | Backend falls back to heuristic scoring and flags the result as non-ML |
 | Usage limits | Per-user request/concurrency limit in Redis (protects the local model from being saturated); requests over the limit are rejected with a clear message |
 
@@ -54,7 +54,7 @@ Every step writes a `pipeline_step_run` row (step, input ref, output ref, status
 - Input validation at the API boundary (Bean Validation); parameterised queries only (JPA); file uploads type-sniffed and size-limited.
 - Prompt-injection defence: document text and retrieved content are passed to the LLM as data, never as instructions; tool calls proposed by the LLM are validated against the tool schema and the permission/approval policy before execution.
 - Audit: agent tool calls, approvals and automation executions are append-only records.
-- Personal data: minimum fields stored; users can export and delete their data. The default AI runs locally, so nothing leaves the machine; if an external provider is ever enabled, that is disclosed in-app and needs explicit opt-in first.
+- Personal data: minimum fields stored; users can export and delete their data. Documents, finance and memory are processed only by the local model. Cloud providers receive only `GENERAL` requests; sending task or calendar text to them is opt-in per category, disclosed in-app.
 
 ## 6. Observability
 

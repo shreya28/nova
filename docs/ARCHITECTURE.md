@@ -11,9 +11,9 @@
 | Cache / rate limits | **Redis** | Read-through caching of dashboards, LLM rate limiting, short-lived workflow locks. |
 | Spark / Airflow | **Not planned** | Per-user data volume is small (thousands of rows, not billions). Kafka consumers + scheduled Spring jobs cover ingestion, validation and enrichment. Revisit only if a batch workload provably outgrows a single JVM. |
 | Kubernetes | **Not planned** | Docker Compose locally and on any demo VM. K8s operational cost is not justified for one app + one ML service. |
-| Cost | **₹0 — free-only constraint** | Every component must be free to run. No paid APIs, no paid managed cloud services. See §6. |
-| AI model | **Local, via Ollama** (default) | Free and private: personal finance and documents never leave the machine. Accessed through Spring AI's provider-agnostic interface, so a hosted provider can be swapped in later by config only. |
-| Hosting | **Local Docker Compose; optional free-tier VM for a public demo** | AWS is not free long-term (see §6). Terraform is used only if a free-tier VM is adopted. |
+| Cost | **₹0 — free-only constraint** | Every component must be free to run. No paid APIs, no paid managed cloud services. See §5. |
+| AI model | **Hybrid: free cloud APIs for general requests, local Ollama for personal data** | Cloud free tiers (Gemini → Groq → OpenRouter) give better quality and speed for non-personal requests; personal finance, documents and memory are processed only by the local model. All behind Spring AI's provider-agnostic interface. See §5. |
+| Hosting | **Local Docker Compose; optional free-tier VM for a public demo** | AWS is not free long-term (see §5). Terraform is used only if a free-tier VM is adopted. |
 
 ## 2. High-level view
 
@@ -75,7 +75,24 @@ Each module is a top-level package under `one.nova` (final package name confirme
 - Embeddings: a small local embedding model (e.g. `nomic-embed-text`); the pgvector dimension is fixed once it is chosen.
 - Expect a few seconds per answer and weaker multi-step planning than large hosted models. The design compensates: deterministic Java handles validation, scheduling maths, conflict detection and permissions; the model only chooses tools and writes text.
 - Memory budget: Docker stack (~4–5 GB) + model (~3 GB) fits in 16 GB, but not alongside heavy browser/IDE use. Ollama runs on the host, not in Docker, to keep the Docker allotment unchanged.
-- A free hosted API tier can be added as an optional, opt-in provider. Free tiers commonly allow the provider to use submitted data, so it stays off for personal documents unless the user explicitly enables it.
+
+**Hybrid AI routing (decided 20 Dec 2026).** Every AI request is tagged with a data class before it is sent anywhere. A `ModelRouter` in the `intelligence` module picks the provider chain from that class:
+
+| Data class | Examples | Provider chain (first available wins) |
+|---|---|---|
+| `GENERAL` | General chat with no personal context, "how should I plan a study week?", breaking down a task the user typed | Gemini (free tier) → Groq (free tier) → OpenRouter (`:free` models) → local Ollama → no-AI fallback |
+| `PERSONAL` | Anything touching documents, finance, memory, or retrieved (RAG) personal context | Local Ollama only → no-AI fallback |
+
+Rules:
+- **RAG is not a fallback provider.** RAG is how relevant context (document chunks, memories) is retrieved and attached to a prompt. Any prompt that carries retrieved personal context is automatically `PERSONAL`, so it never goes to a cloud provider.
+- **Tasks and calendar items are personal-ish.** A task title like "Pay electricity bill" or an event with a person's name is still personal. Sending task and calendar text to cloud providers is **off by default**; the user can allow it per category in Settings. Documents, finance and memory can never be routed to the cloud.
+- **Minimum data:** cloud prompts include only the fields the request needs (e.g. a task title, not the whole task list).
+- **Failover:** a provider is skipped on timeout, rate-limit (HTTP 429) or error; a circuit breaker per provider avoids hammering one that is down. Free-tier limits are tracked in Redis so NOVA stops calling a provider before its daily cap.
+- **No-AI fallback:** if every model is unavailable, core features still work (deterministic conflict detection, free-slot search, heuristic prioritisation) and the UI says AI is unavailable.
+- **Transparency:** every answer records and shows which provider and model produced it.
+- **OpenRouter:** configured to use only providers whose data policy excludes training/logging where OpenRouter offers that setting.
+- **Keys:** each user creates their own free keys and puts them in their local `.env` (never committed). Any provider without a key is simply left out of the chain.
+- Provider terms and free limits change often — re-check each provider's current terms at the start of Phase 5 before enabling it.
 
 **Hosting.**
 - Default: everything runs locally with Docker Compose — ₹0.

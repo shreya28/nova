@@ -9,7 +9,7 @@ Each phase ends at a checkpoint. A phase is **done** only when its checkpoint pa
 | **2 — Backend foundation** | Spring Boot 4.2, Java 25 target, Maven wrapper; Postgres via Docker Compose; Flyway; Spring Security with JWT + rotating refresh cookies; user registration/profile; Problem Details errors; JSON logging; springdoc | `mvn verify`: unit + Testcontainers integration tests, auth flow tests, migration test, ArchUnit module rules |
 | **3 — Core modules** | Tasks, Calendar, Finance (manual + CSV), Documents (upload, text extraction); frontend wired to real APIs; sample data removed from those screens | CRUD + validation + cross-user isolation tests; generated API types compile; E2E (Playwright) happy paths |
 | **4 — Event-driven** | Outbox, Kafka (KRaft, single broker locally), idempotent consumers, retries, DLT; Redis caching | Duplicate-delivery test, retry/DLT test, consistency test after broker restart |
-| **5 — AI intelligence** | LLM gateway backed by a local Ollama model (free), local embeddings + pgvector, RAG over documents, structured outputs, assistant chat with streaming, memory module | Retrieval tests on a fixed corpus, malformed-output handling, timeout/failure tests, usage-limit tests |
+| **5 — AI intelligence** | Model router (free Gemini → Groq → OpenRouter for general requests; local Ollama for personal data), local embeddings + pgvector, RAG over documents, structured outputs, assistant chat with streaming, memory module | Retrieval tests on a fixed corpus, malformed-output handling, timeout/failure tests, usage-limit tests |
 | **6 — Multi-agent** | Orchestrator, 7 agents, tool registry, permission policy, approval gates, run history UI | Policy tests (consequential actions blocked without approval), audit-log completeness, failure-recovery tests |
 | **7 — ML** | Task priority + duration (XGBoost), spending anomalies (Isolation Forest), training/eval pipeline, FastAPI serving | Held-out metrics recorded, schema-validated inputs, fallback when service is down |
 | **8 — Data pipelines** | Document → bill pipeline end-to-end, lineage, quarantine, pipeline monitoring | Pipeline replay test, lineage query test, invalid-data test |
@@ -24,7 +24,7 @@ Decided 20 Dec 2026: NOVA must be free to build and run. No paid APIs, no paid c
 
 | When | Decision |
 |---|---|
-| Phase 5 | Install Ollama on your laptop (free, ~1–3 GB per model download) — I'll ask before downloading anything. |
+| Phase 5 | Install Ollama on your laptop (free, ~1–3 GB per model download) — I'll ask before downloading anything. Create free API keys yourself (Google AI Studio for Gemini, Groq, OpenRouter) and put them in your local `.env`. Any you skip are left out of the chain. |
 | Phase 10 | Whether you want a public demo at all. If yes: sign up for a free-tier VM yourself (usually needs a card for identity verification, not charged on always-free resources). |
 | Any time | Whether the GitHub repo stays private or becomes public for your portfolio. |
 
