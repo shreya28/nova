@@ -2,7 +2,36 @@
 
 _Last updated: 20 Dec 2026_
 
-## Current phase: 0 — Project inspection ✅ PASS
+## Current phase: 1 — UI foundation ✅ PASS
+
+## Checkpoint 1 report
+
+**PHASE:** 1 — Premium UI foundation
+
+**COMPLETED FEATURES:**
+- Vite 8 + React 19 + TypeScript 7 + Tailwind 4 app in `frontend/`.
+- Design-token system (`src/index.css`): surfaces, text, borders, accent, semantic colours, shadows, chart colours — separately tuned light and dark palettes, not an inversion. Inter + Geist Mono, self-hosted.
+- Theme provider: light / dark / system, persisted, applied before first paint (no flash).
+- App shell: collapsible sidebar (remembered), mobile drawer, sticky top bar with search, quick actions, Ask NOVA, notifications, theme switch, account menu; Ctrl/Cmd+K command palette with keyboard navigation; skip-to-content link; focus moves to main content on navigation.
+- Overview dashboard: greeting, date, daily briefing, stat tiles, today's schedule, priority tasks, productivity and spending charts (lazy-loaded), deadlines, agent activity, recommendations, recent activity. **All dashboard content is clearly labelled sample data** — no live data exists until Phase 3.
+- Every other route renders an honest "In development — Phase N" state instead of fake functionality. Not-found and route-error pages.
+- Reusable primitives: Button, IconButton, Card, CardHeader, Badge, Dot, Kbd, Progress, Avatar, Skeleton, LoadingCard, EmptyState, ErrorState, Popover.
+
+**TEST RESULTS:**
+- TypeScript (`tsc -b`): pass, 0 errors
+- Lint (`oxlint`): 0 warnings (after fixing 4: impure render, setState-in-effect ×2, fast-refresh export)
+- Unit/route tests (Vitest + Testing Library): **22/22 pass** — overview render, all 13 module routes, not-found, sidebar links ↔ routes, theme toggle + persistence, sidebar collapse + persistence, Ctrl+K palette navigation, axe checks on 3 routes
+- Production build (`vite build`): pass; main bundle 115 kB gzip, charts split into a lazy 125 kB gzip chunk
+- Accessibility in a real browser (axe-core, WCAG 2 A/AA incl. colour contrast): **0 violations in light and dark** — fixed along the way: 5 light-theme contrast misses (4.36–4.48 → ≥4.5), invalid `<dl>` structure, heading-order jumps
+- Browser console: 0 errors
+- Responsive: checked at 1440 px desktop and 375 px mobile (drawer opens/closes); fixed a bug where "New" and "Ask NOVA" stayed visible on phones because two display classes conflicted
+- Java / database / API / security: n/a this phase
+
+**STATUS:** PASS
+
+**UNRESOLVED ISSUES:** none blocking. "Plan my day" and "Sign out" are disabled with a tooltip until their phases.
+
+**NEXT STEPS:** Phase 2 — Spring Boot backend, authentication, migrations.
 
 ## Checkpoint 0 report
 
@@ -67,3 +96,4 @@ Audited 20 Dec 2026 on the development machine (Windows 11).
 | Phase | Status | Date |
 |---|---|---|
 | 0 | PASS | 20 Dec 2026 |
+| 1 | PASS | 20 Dec 2026 |

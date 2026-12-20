@@ -1,0 +1,124 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * NOVA design tokens.
+ * Raw palette lives in --nova-* custom properties (switched by theme);
+ * Tailwind utilities map onto them via @theme (bg-surface, text-fg-muted, ...).
+ */
+:root {
+  --nova-bg: #f7f8fa;
+  --nova-surface: #ffffff;
+  --nova-surface-2: #f2f4f7;
+  --nova-surface-hover: #f4f5f8;
+  --nova-fg: #171a21;
+  --nova-fg-muted: #4f5664;
+  --nova-fg-subtle: #626a7a;
+  --nova-border: #e8eaf0;
+  --nova-border-strong: #d9dce5;
+  --nova-accent: #4a55d1;
+  --nova-accent-hover: #3d47bd;
+  --nova-accent-soft: #eef0fd;
+  --nova-accent-fg: #ffffff;
+  --nova-success: #1f7553;
+  --nova-success-soft: #e8f5ef;
+  --nova-warning: #8c5b10;
+  --nova-warning-soft: #fbf3e4;
+  --nova-danger: #b0402f;
+  --nova-danger-soft: #fcefed;
+  --nova-shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.04);
+  --nova-shadow-lg: 0 12px 32px -8px rgb(16 24 40 / 0.16), 0 2px 6px rgb(16 24 40 / 0.06);
+  --nova-chart-1: #4a55d1;
+  --nova-chart-2: #2f8f6a;
+  --nova-chart-3: #c58a2c;
+  --nova-chart-grid: #eceef3;
+  color-scheme: light;
+}
+
+.dark {
+  --nova-bg: #0c0e12;
+  --nova-surface: #13161c;
+  --nova-surface-2: #1a1e26;
+  --nova-surface-hover: #1c2029;
+  --nova-fg: #e9ebf0;
+  --nova-fg-muted: #aeb4c0;
+  --nova-fg-subtle: #858d9b;
+  --nova-border: #232833;
+  --nova-border-strong: #2e3441;
+  --nova-accent: #8390f6;
+  --nova-accent-hover: #9aa4f8;
+  --nova-accent-soft: #1d2140;
+  --nova-accent-fg: #0c0e12;
+  --nova-success: #52c095;
+  --nova-success-soft: #122820;
+  --nova-warning: #e3ae55;
+  --nova-warning-soft: #2a2113;
+  --nova-danger: #ee8a7e;
+  --nova-danger-soft: #2d1714;
+  --nova-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  --nova-shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.05);
+  --nova-chart-1: #8390f6;
+  --nova-chart-2: #52c095;
+  --nova-chart-3: #e3ae55;
+  --nova-chart-grid: #20242d;
+  color-scheme: dark;
+}
+
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+
+  --color-bg: var(--nova-bg);
+  --color-surface: var(--nova-surface);
+  --color-surface-2: var(--nova-surface-2);
+  --color-surface-hover: var(--nova-surface-hover);
+  --color-fg: var(--nova-fg);
+  --color-fg-muted: var(--nova-fg-muted);
+  --color-fg-subtle: var(--nova-fg-subtle);
+  --color-border: var(--nova-border);
+  --color-border-strong: var(--nova-border-strong);
+  --color-accent: var(--nova-accent);
+  --color-accent-hover: var(--nova-accent-hover);
+  --color-accent-soft: var(--nova-accent-soft);
+  --color-accent-fg: var(--nova-accent-fg);
+  --color-success: var(--nova-success);
+  --color-success-soft: var(--nova-success-soft);
+  --color-warning: var(--nova-warning);
+  --color-warning-soft: var(--nova-warning-soft);
+  --color-danger: var(--nova-danger);
+  --color-danger-soft: var(--nova-danger-soft);
+
+  --shadow-card: var(--nova-shadow);
+  --shadow-pop: var(--nova-shadow-lg);
+  --radius-card: 0.75rem;
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+}
+
+@layer base {
+  html {
+    font-feature-settings: 'cv11', 'ss01';
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply bg-bg font-sans text-sm text-fg;
+  }
+  :focus-visible {
+    outline: 2px solid var(--nova-accent);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--nova-accent-soft);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -4,7 +4,7 @@
 
 NOVA is an agentic personal intelligence platform: tasks, calendar, finance, documents and routines, coordinated by specialised AI agents, ML models and event-driven data pipelines — with every consequential action gated by user approval.
 
-> Status: **Phase 0 — project inspection and architecture.** Nothing in this repository is production-ready yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for what is built and verified.
+> Status: **Phase 1 complete (UI foundation with sample data).** Nothing in this repository is production-ready yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for what is built and verified.
 
 ## Repository layout
 
@@ -24,7 +24,17 @@ cd nova
 Copy-Item .env.example .env   # then fill in local values
 ```
 
-Run instructions for each service are added as each phase lands.
+### Frontend
+
+```powershell
+cd frontend
+npm install
+npm run dev        # http://localhost:5173
+npm test           # unit, route and accessibility tests
+npm run build      # type-check + production build
+```
+
+Run instructions for the backend and ML service are added as those phases land.
 
 ## Documentation
 
