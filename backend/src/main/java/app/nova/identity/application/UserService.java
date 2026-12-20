@@ -31,6 +31,12 @@ public class UserService {
         return users.findById(userId).orElseThrow(() -> ApiException.notFound("Account"));
     }
 
+    /** The user's timezone, for modules that need local-time logic (recurrence, availability, date parsing). */
+    @Transactional(readOnly = true)
+    public java.time.ZoneId zoneOf(UUID userId) {
+        return users.findById(userId).map(u -> java.time.ZoneId.of(u.getTimezone())).orElse(java.time.ZoneOffset.UTC);
+    }
+
     @Transactional
     public User updateProfile(UUID userId, String displayName, String timezone) {
         User user = get(userId);

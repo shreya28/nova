@@ -57,6 +57,27 @@ public class ApiClient {
         }
     }
 
+    /** multipart/form-data upload with a single "file" part. */
+    public Response upload(String path, String filename, String contentType, byte[] content) {
+        String boundary = "----nova" + java.util.UUID.randomUUID();
+        var out = new java.io.ByteArrayOutputStream();
+        String head = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + filename + "\"\r\nContent-Type: "
+                + contentType + "\r\n\r\n";
+        out.writeBytes(head.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        out.writeBytes(content);
+        out.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(base + path))
+                .POST(HttpRequest.BodyPublishers.ofByteArray(out.toByteArray()))
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary);
+        if (bearer != null) b.header("Authorization", "Bearer " + bearer);
+        try {
+            HttpResponse<String> r = http.send(b.build(), HttpResponse.BodyHandlers.ofString());
+            return new Response(r.statusCode(), r.body(), r.headers().map());
+        } catch (IOException | InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     public record Response(int status, String body, Map<String, List<String>> headers) {
         public JsonNode json() {
             return JSON.readTree(body);

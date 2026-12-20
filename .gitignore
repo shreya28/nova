@@ -52,3 +52,7 @@ uploads/
 .terraform/
 *.tfstate
 *.tfstate.*
+
+# Uploaded documents (local storage)
+backend/data/
+data/documents/

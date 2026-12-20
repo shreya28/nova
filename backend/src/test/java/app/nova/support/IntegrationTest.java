@@ -10,7 +10,8 @@ import org.springframework.test.context.ActiveProfiles;
 /** Full application on a random port against a real Postgres container. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "nova.security.refresh-cookie-secure=false",
-        "nova.security.jwt-secret=integration-test-secret-0123456789abcdefghijklmnop"
+        "nova.security.jwt-secret=integration-test-secret-0123456789abcdefghijklmnop",
+        "nova.storage.documents-dir=${java.io.tmpdir}/nova-test-documents"
 })
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")

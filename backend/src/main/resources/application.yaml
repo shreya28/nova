@@ -30,6 +30,9 @@ server:
   shutdown: graceful
 
 nova:
+  storage:
+    # Uploaded files live on local disk, outside the database and outside git.
+    documents-dir: ${NOVA_DOCUMENTS_DIR:./data/documents}
   security:
     # HMAC secret for signing access tokens. Required; at least 32 bytes. Set JWT_SECRET in your environment.
     jwt-secret: ${JWT_SECRET:}
