@@ -1,8 +1,8 @@
 import { Bell, CalendarPlus, FilePlus2, LogOut, Menu, Moon, Plus, Search, Settings, Sparkles, Sun, SquareCheck, User } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
-import { useSession } from '../../app/session'
+import { useAuth, useSession } from '../../app/session'
 import { useTheme } from '../../theme/ThemeProvider'
-import { Avatar, Button, Dot, IconButton, Kbd } from '../ui/primitives'
+import { Avatar, Button, IconButton, Kbd } from '../ui/primitives'
 import { Popover } from './Popover'
 
 const quickActions = [
@@ -11,15 +11,10 @@ const quickActions = [
   { label: 'Upload document', icon: FilePlus2, to: '/documents' },
 ]
 
-const sampleNotifications = [
-  { id: 1, title: 'Electricity bill due in 3 days', meta: 'Finance · 2h ago', tone: 'warning' as const },
-  { id: 2, title: 'Two events overlap on Thursday', meta: 'Schedule Agent · 5h ago', tone: 'danger' as const },
-  { id: 3, title: 'Weekly briefing is ready', meta: 'NOVA · Yesterday', tone: 'accent' as const },
-]
-
 export function TopBar({ onOpenSearch, onOpenMobileNav }: { onOpenSearch: () => void; onOpenMobileNav: () => void }) {
   const { resolved, toggle } = useTheme()
   const { user } = useSession()
+  const { logout } = useAuth()
   const navigate = useNavigate()
 
   return (
@@ -81,30 +76,16 @@ export function TopBar({ onOpenSearch, onOpenMobileNav }: { onOpenSearch: () => 
           trigger={({ open, toggle: t, id }) => (
             <span className="relative">
               <IconButton icon={Bell} label="Notifications" onClick={t} aria-expanded={open} aria-controls={id} />
-              <span className="pointer-events-none absolute top-1.5 right-1.5 size-1.5 rounded-full bg-accent ring-2 ring-bg" aria-hidden />
             </span>
           )}
           className="w-80"
         >
           {() => (
             <div>
-              <div className="flex items-center justify-between border-b border-border px-4 py-3">
+              <div className="border-b border-border px-4 py-3">
                 <h2 className="text-[13px] font-semibold">Notifications</h2>
-                <span className="text-2xs text-fg-subtle">Sample</span>
               </div>
-              <ul className="p-1.5">
-                {sampleNotifications.map((n) => (
-                  <li key={n.id} className="flex gap-3 rounded-lg px-2.5 py-2.5 hover:bg-surface-hover">
-                    <span className="mt-1.5">
-                      <Dot tone={n.tone} />
-                    </span>
-                    <div>
-                      <p className="text-[13px] text-fg">{n.title}</p>
-                      <p className="text-2xs text-fg-subtle">{n.meta}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              <p className="px-4 py-6 text-center text-xs text-fg-subtle">No notifications. Reminders for bills, deadlines and conflicts arrive with automations (Phase 9).</p>
             </div>
           )}
         </Popover>
@@ -135,8 +116,15 @@ export function TopBar({ onOpenSearch, onOpenMobileNav }: { onOpenSearch: () => 
                   {i.label}
                 </Link>
               ))}
-              <button type="button" disabled className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-fg-subtle" title="Sign-in arrives in Phase 2">
-                <LogOut className="size-4" aria-hidden />
+              <button
+                type="button"
+                onClick={() => {
+                  close()
+                  logout()
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-fg hover:bg-surface-hover"
+              >
+                <LogOut className="size-4 text-fg-subtle" aria-hidden />
                 Sign out
               </button>
             </div>

@@ -2,7 +2,45 @@
 
 _Last updated: 20 Dec 2026_
 
-## Current phase: 2 — Backend foundation ✅ PASS
+## Current phase: 3 — Core modules ✅ PASS
+
+## Checkpoint 3 report
+
+**PHASE:** 3 — Tasks, Calendar, Finance, Documents (backend APIs + connected UI)
+
+**COMPLETED FEATURES:**
+- **Migration `V2__core_modules.sql`**: tasks + dependencies, calendar events (GiST range index), finance transactions, budgets, subscriptions, bills (dedupe on provider + hashed account no. + period), documents (generated `tsvector` + GIN index, unique per user+SHA-256). All rows owned by a user and cascade-deleted with the account.
+- **Tasks** (`/api/v1/tasks`): CRUD with ETag / `If-Match` (412 on stale edits), one level of subtasks, dependencies with cycle detection, completion blocked by open dependencies (409), recurring tasks (daily/weekly/monthly with interval, computed in the user's timezone) spawn the next occurrence. Deterministic natural-language quick add, no AI: `"Pay electricity bill tomorrow 6pm !high ~15m"`, `"Water plants every 3 days"`, `"File ITR on 31 Jul"`.
+- **Calendar** (`/api/v1/calendar`): events CRUD with ETag, conflict detection, free-time slots in working hours (09:00–18:00, user's timezone). Week view UI with conflict banner and free-time card.
+- **Finance** (`/api/v1/finance`): manual transactions; CSV statement import (RFC 4180, debit/credit or signed amount, Indian number formats, several date formats, per-row errors, 5,000-row cap) that is **idempotent** (each row fingerprinted, so re-importing skips duplicates); rule-based categorisation; monthly summary with 6-month trend; budgets; subscriptions; bills recorded manually and marked paid by the user. **NOVA never connects to a bank, never moves money and never pays bills** (stated in the UI).
+- **Documents** (`/api/v1/documents`): upload up to 15 MB; type detected from file bytes (not the extension); PDF text extraction (PDFBox); keyword classification (bill, invoice, receipt, bank statement, contract, medical); full-text search with highlighted snippets; text preview; download always as an attachment; duplicate detection by SHA-256. Images are stored and marked "Awaiting OCR" (OCR is Phase 8). Files live on local disk under `NOVA_DOCUMENTS_DIR`; deleting a document or the whole account erases the files.
+- **Frontend connected to the real API**: sign-in / registration, session restored from the refresh cookie, access token kept in memory only, one shared refresh on 401. Live pages: Overview (real tasks, events, free time, spending, deadlines), My Tasks, Calendar, Finance (overview charts, transactions, bills, subscriptions, budgets), Documents, Settings (profile, timezone, theme, sign out, delete account with typed confirmation). All sample/mock data removed; modules from later phases are clearly labelled "in development".
+- **User-level isolation** enforced in every query (`user_id` in every repository call); verified by a cross-user test matrix.
+
+**TEST RESULTS:**
+- Backend `mvnw verify`: **48/48 pass** — architecture 4, auth 13, identity unit 5, tasks 6, module unit 7, calendar 3, finance 4, documents 4, isolation 2 (cross-user 404 on every resource type, 401 when anonymous).
+- Frontend: typecheck pass, oxlint 0 warnings, **41/41 tests** pass (fake API; includes axe accessibility checks on 8 routes), production build pass (main bundle 130 kB gzip; charts lazy-loaded).
+- Live end-to-end in the browser against the real backend + Postgres, with a generated local test account and fictional sample data: register; sign-in; session survives page reload and backend restart; natural-language tasks; overlapping events → conflict banner and correct free time; CSV import of 7 rows (all categorised correctly), re-import skipped all 7; charts and totals correct; bill added and marked paid; PDF upload → text extracted, classified as Bill, full-text search with highlights, preview; profile update.
+- Accessibility (axe-core in the real browser, incl. colour contrast): 0 WCAG violations in light and dark on all live pages. One informational finding from an experimental axe rule (avatar initials vs. "Account menu" label).
+
+**Issues found and fixed during verification:**
+- React StrictMode restored the session twice at once, which presented the same refresh token twice and triggered reuse detection (logging the user out). Fixed in the client (restore goes through the shared single-flight refresh) **and** on the server: a replay within 10 s of rotation, while its replacement is still unused-and-valid, gets a sibling token instead of revoking the family. Older replays still revoke everything (tested both ways).
+- `/documents/{id}/text` returned `text/plain` → 406 for the JSON client; now JSON like every other endpoint.
+- "every 3 days" wasn't parsed as a recurrence → intervals and "every other week" supported.
+- Explicit widths on form controls were overridden by the default `w-full`.
+- Invalid HTML (`<div>` inside `<p>`) on the Overview skeleton.
+- Unlabelled file inputs (caught by axe).
+- Account deletion now also erases the user's stored files (previously only database rows).
+- Legacy timezone names some browsers report (e.g. `Asia/Calcutta`) are stored as the current name (`Asia/Kolkata`).
+
+**STATUS:** PASS
+
+**UNRESOLVED ISSUES:**
+- Image documents need OCR (Phase 8). Categorisation is rule-based until the ML service (Phase 7).
+- Notifications panel is an honest empty state until automations (Phase 9).
+- `JAVA_HOME` user variable still ends in `\bin` (see Checkpoint 2).
+
+**NEXT STEPS:** Phase 4 — Redis (login limiter, caching) and a Kafka transactional outbox for domain events.
 
 ## Checkpoint 2 report
 
@@ -140,3 +178,4 @@ Audited 20 Dec 2026 on the development machine (Windows 11).
 | 0 | PASS | 20 Dec 2026 |
 | 1 | PASS | 20 Dec 2026 |
 | 2 | PASS | 20 Dec 2026 |
+| 3 | PASS | 20 Dec 2026 |

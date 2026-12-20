@@ -1,0 +1,169 @@
+/**
+ * In-memory stand-in for the NOVA API used by UI tests. Sample data only (fictional names and amounts).
+ * It mirrors the real endpoints' shapes closely enough to exercise the pages; the backend has its own integration tests.
+ */
+import type { Bill, CalendarEvent, NovaDocument, Subscription, Task, Transaction, User } from '../lib/types'
+
+export const sampleUser: User = {
+  id: '01000000-0000-7000-8000-000000000001',
+  email: 'aarav@example.com',
+  displayName: 'Aarav Mehta',
+  timezone: 'Asia/Kolkata',
+  locale: 'en-IN',
+  createdAt: '2026-12-01T00:00:00Z',
+}
+
+interface State {
+  signedIn: boolean
+  tasks: Task[]
+  events: CalendarEvent[]
+  transactions: Transaction[]
+  bills: Bill[]
+  subscriptions: Subscription[]
+  documents: NovaDocument[]
+  calls: { method: string; path: string; body?: unknown }[]
+}
+
+let seq = 100
+const id = () => `01000000-0000-7000-8000-${String(++seq).padStart(12, '0')}`
+
+export function makeTask(partial: Partial<Task> = {}): Task {
+  return {
+    id: id(),
+    parentTaskId: null,
+    title: 'Sample task',
+    notes: null,
+    status: 'TODO',
+    priority: 3,
+    dueAt: null,
+    estimatedMinutes: null,
+    recurrenceRule: null,
+    completedAt: null,
+    createdAt: '2026-12-01T00:00:00Z',
+    updatedAt: '2026-12-01T00:00:00Z',
+    version: 0,
+    dependsOn: [],
+    ...partial,
+  }
+}
+
+export function createFakeApi(initial: Partial<State> = {}) {
+  const state: State = { signedIn: false, tasks: [], events: [], transactions: [], bills: [], subscriptions: [], documents: [], calls: [], ...initial }
+
+  const json = (status: number, body: unknown) =>
+    new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': status >= 400 ? 'application/problem+json' : 'application/json' } })
+  const problem = (status: number, detail: string, errors: { field: string; message: string }[] = []) => json(status, { title: 'Error', status, detail, errors })
+  const auth = () => ({ accessToken: 'test-token', expiresIn: 900, user: sampleUser })
+
+  async function handler(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+    const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, 'http://localhost')
+    const path = url.pathname.replace('/api/v1', '')
+    const method = (init.method ?? 'GET').toUpperCase()
+    const body = typeof init.body === 'string' ? JSON.parse(init.body) : undefined
+    state.calls.push({ method, path: path + url.search, body })
+    const authed = state.signedIn && String((init.headers as Record<string, string> | undefined)?.Authorization ?? '').startsWith('Bearer')
+
+    // ---- auth ----
+    if (path === '/auth/refresh') return state.signedIn ? json(200, auth()) : problem(401, 'Sign in to continue.')
+    if (path === '/auth/login') {
+      if (body.password !== 'correct-horse-battery') return problem(401, 'Email or password is incorrect.')
+      state.signedIn = true
+      return json(200, auth())
+    }
+    if (path === '/auth/register') {
+      if (String(body.password).length < 10) return problem(400, 'Some fields are invalid.', [{ field: 'password', message: 'must be 10 to 128 characters' }])
+      state.signedIn = true
+      return json(201, auth())
+    }
+    if (path === '/auth/logout') {
+      state.signedIn = false
+      return json(204, null)
+    }
+    if (!authed) return problem(401, 'Sign in to continue.')
+
+    if (path === '/me') return json(200, sampleUser)
+
+    // ---- tasks ----
+    if (path === '/tasks' && method === 'GET') {
+      const status = url.searchParams.get('status')
+      const items = state.tasks.filter((t) => !status || t.status === status)
+      return json(200, { items, page: 0, size: 200, totalItems: items.length })
+    }
+    if (path === '/tasks/parse') {
+      const text: string = body.text
+      const high = /!high/.test(text)
+      return json(200, { title: text.replace(/!high|tomorrow/g, '').trim(), dueAt: /tomorrow/.test(text) ? '2026-12-21T12:30:00Z' : null, priority: high ? 1 : null, recurrenceRule: null, estimatedMinutes: null })
+    }
+    if (path === '/tasks' && method === 'POST') {
+      const t = makeTask({ title: body.title, dueAt: body.dueAt ?? null, priority: body.priority ?? 3 })
+      state.tasks.push(t)
+      return json(201, t)
+    }
+    let m = path.match(/^\/tasks\/([^/]+)\/(complete|reopen)$/)
+    if (m) {
+      const t = state.tasks.find((x) => x.id === m![1])
+      if (!t) return problem(404, 'Task not found.')
+      if (m[2] === 'complete' && t.dependsOn.some((d) => state.tasks.find((x) => x.id === d)?.status !== 'DONE')) return problem(409, 'Finish the 1 task(s) this one depends on first.')
+      Object.assign(t, m[2] === 'complete' ? { status: 'DONE', completedAt: '2026-12-20T05:00:00Z' } : { status: 'TODO', completedAt: null })
+      return json(200, t)
+    }
+    m = path.match(/^\/tasks\/([^/]+)$/)
+    if (m && method === 'DELETE') {
+      state.tasks = state.tasks.filter((x) => x.id !== m![1])
+      return json(204, null)
+    }
+
+    // ---- calendar ----
+    if (path === '/calendar/events' && method === 'GET') return json(200, state.events)
+    if (path === '/calendar/events' && method === 'POST') {
+      const e: CalendarEvent = { id: id(), title: body.title, description: null, location: null, startsAt: body.startsAt, endsAt: body.endsAt, allDay: false, source: 'NOVA', version: 0 }
+      state.events.push(e)
+      return json(201, e)
+    }
+    if (path === '/calendar/conflicts') return json(200, [])
+    if (path === '/calendar/availability') return json(200, [{ start: '2026-12-20T03:30:00Z', end: '2026-12-20T12:30:00Z', minutes: 540 }])
+
+    // ---- finance ----
+    if (path === '/finance/categories') return json(200, ['Groceries', 'Dining', 'Transport', 'Other'])
+    if (path === '/finance/summary') {
+      const expense = state.transactions.filter((t) => t.direction === 'EXPENSE').reduce((s, t) => s + t.amountMinor, 0)
+      const income = state.transactions.filter((t) => t.direction === 'INCOME').reduce((s, t) => s + t.amountMinor, 0)
+      return json(200, {
+        month: '2026-12',
+        incomeMinor: income,
+        expenseMinor: expense,
+        netMinor: income - expense,
+        byCategory: expense ? [{ category: 'Groceries', spentMinor: expense, budgetMinor: 500000 }] : [],
+        trend: Array.from({ length: 6 }, (_, i) => ({ month: `2026-${String(7 + i).padStart(2, '0')}`, incomeMinor: i === 5 ? income : 0, expenseMinor: i === 5 ? expense : 0 })),
+        subscriptionsMonthlyMinor: 0,
+        billsDueMinor: state.bills.filter((b) => b.status === 'DUE').reduce((s, b) => s + b.amountMinor, 0),
+        billsDueCount: state.bills.filter((b) => b.status === 'DUE').length,
+      })
+    }
+    if (path === '/finance/transactions' && method === 'GET') return json(200, { items: state.transactions, page: 0, size: 200, totalItems: state.transactions.length })
+    if (path === '/finance/bills' && method === 'GET') {
+      const status = url.searchParams.get('status')
+      return json(200, state.bills.filter((b) => !status || b.status === status))
+    }
+    m = path.match(/^\/finance\/bills\/([^/]+)$/)
+    if (m && method === 'PATCH') {
+      const b = state.bills.find((x) => x.id === m![1])!
+      Object.assign(b, body.paid ? { status: 'PAID', paidOn: '2026-12-20', overdue: false } : { status: 'DUE', paidOn: null })
+      return json(200, b)
+    }
+    if (path === '/finance/subscriptions') return json(200, state.subscriptions)
+    if (path === '/finance/budgets') return json(200, [])
+
+    // ---- documents ----
+    if (path === '/documents' && method === 'GET') return json(200, { items: state.documents, page: 0, size: 200, totalItems: state.documents.length })
+    m = path.match(/^\/documents\/([^/]+)\/text$/)
+    if (m) return json(200, { text: 'City Power (sample)\nAmount due: Rs. 1,840.00' })
+    if (path === '/documents/search') {
+      return json(200, state.documents.map((d) => ({ document: d, snippet: 'Amount «due» by 15 Jan' })))
+    }
+
+    return problem(404, `No fake for ${method} ${path}`)
+  }
+
+  return { handler, state }
+}

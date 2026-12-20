@@ -1,17 +1,42 @@
+import type { ReactNode } from 'react'
 import type { RouteObject } from 'react-router'
 import { AppShell } from '../components/layout/AppShell'
+import { AuthPage } from '../features/auth/AuthPage'
+import { CalendarPage } from '../features/calendar/CalendarPage'
+import { DocumentsPage } from '../features/documents/DocumentsPage'
+import { FinancePage } from '../features/finance/FinancePage'
 import { ModulePage, NotFoundPage, RouteError } from '../features/modules/ModulePage'
 import { OverviewPage } from '../features/overview/OverviewPage'
+import { SettingsPage } from '../features/settings/SettingsPage'
+import { TasksPage } from '../features/tasks/TasksPage'
 import { allNavItems } from './navigation'
+import { RequireAuth } from './RequireAuth'
+
+/** Modules that are live. Everything else renders an honest "in development" page. */
+const livePages: Record<string, ReactNode> = {
+  '/tasks': <TasksPage />,
+  '/calendar': <CalendarPage />,
+  '/finance': <FinancePage />,
+  '/documents': <DocumentsPage />,
+  '/settings': <SettingsPage />,
+}
 
 export const routes: RouteObject[] = [
+  { path: '/login', element: <AuthPage mode="login" />, errorElement: <RouteError /> },
+  { path: '/register', element: <AuthPage mode="register" />, errorElement: <RouteError /> },
   {
     path: '/',
-    element: <AppShell />,
+    element: (
+      <RequireAuth>
+        <AppShell />
+      </RequireAuth>
+    ),
     errorElement: <RouteError />,
     children: [
       { index: true, element: <OverviewPage /> },
-      ...allNavItems.filter((i) => i.path !== '/').map((item) => ({ path: item.path.slice(1), element: <ModulePage item={item} /> })),
+      ...allNavItems
+        .filter((i) => i.path !== '/')
+        .map((item) => ({ path: item.path.slice(1), element: livePages[item.path] ?? <ModulePage item={item} /> })),
       { path: '*', element: <NotFoundPage /> },
     ],
   },

@@ -51,6 +51,17 @@ public class DocumentStorage {
         }
     }
 
+    /** Removes every stored file under a user's prefix (account deletion). */
+    public void deleteUserFolder(java.util.UUID userId) {
+        Path dir = resolve(userId.toString());
+        if (!Files.exists(dir)) return;
+        try (var paths = Files.walk(dir)) {
+            for (Path p : paths.sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(p);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to delete user documents", e);
+        }
+    }
+
     private Path resolve(String key) {
         Path p = root.resolve(key).normalize();
         if (!p.startsWith(root)) throw new IllegalArgumentException("Invalid storage key");

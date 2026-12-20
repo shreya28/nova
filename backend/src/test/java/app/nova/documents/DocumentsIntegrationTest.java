@@ -58,7 +58,9 @@ class DocumentsIntegrationTest extends IntegrationTest {
         var hits = c.get("/api/v1/documents/search?q=electricity%20units");
         assertThat(hits.json().size()).isEqualTo(1);
         assertThat(hits.json().get(0).get("snippet").asString()).contains("«");
-        assertThat(c.get("/api/v1/documents/" + id + "/text").body()).contains("Amount Due");
+        var text = c.send("GET", "/api/v1/documents/" + id + "/text", null, java.util.Map.of("Accept", "application/json"));
+        assertThat(text.status()).isEqualTo(200);
+        assertThat(text.json().get("text").asString()).contains("Amount Due");
 
         var content = c.get("/api/v1/documents/" + id + "/content");
         assertThat(content.status()).isEqualTo(200);
@@ -83,6 +85,17 @@ class DocumentsIntegrationTest extends IntegrationTest {
         assertThat(html.status()).isEqualTo(201);
         assertThat(html.json().get("document").get("mimeType").asString()).isEqualTo("text/plain");
         assertThat(html.json().get("document").get("filename").asString()).doesNotContain("<");
+    }
+
+    @Test
+    void deletingAccountErasesStoredFiles(@org.springframework.beans.factory.annotation.Value("${nova.storage.documents-dir}") String dir) throws IOException {
+        ApiClient c = registeredClient();
+        String userId = c.get("/api/v1/me").json().get("id").asString();
+        c.upload("/api/v1/documents", "note.txt", "text/plain", "private note".getBytes(StandardCharsets.UTF_8));
+        java.nio.file.Path folder = java.nio.file.Path.of(dir).toAbsolutePath().normalize().resolve(userId);
+        assertThat(java.nio.file.Files.list(folder).count()).isEqualTo(1);
+        assertThat(c.delete("/api/v1/me").status()).isEqualTo(204);
+        assertThat(java.nio.file.Files.exists(folder)).isFalse();
     }
 
     @Test

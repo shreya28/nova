@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { AlertTriangle, type LucideIcon } from 'lucide-react'
-import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
 
 /* ---------- Button ---------- */
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
@@ -169,6 +169,77 @@ export function ErrorState({ title = 'Something went wrong', description, onRetr
           Try again
         </Button>
       )}
+    </div>
+  )
+}
+
+/* ---------- Forms ---------- */
+/** Controls fill their container unless the caller sets a width (avoids w-full vs w-* fights decided by CSS order). */
+const control = (className?: string) => clsx(controlClass, !/(^|\s)w-/.test(className ?? '') && 'w-full', className)
+const controlClass =
+  'h-9 rounded-lg border border-border bg-surface px-3 text-[13px] text-fg shadow-card placeholder:text-fg-subtle transition-colors hover:border-border-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 disabled:opacity-60 aria-[invalid=true]:border-danger'
+
+export function Field({ label, htmlFor, error, hint, children, className }: { label: string; htmlFor: string; error?: string; hint?: string; children: ReactNode; className?: string }) {
+  return (
+    <div className={clsx('min-w-0', className)}>
+      <label htmlFor={htmlFor} className="mb-1 block text-xs font-medium text-fg-muted">
+        {label}
+      </label>
+      {children}
+      {error ? (
+        <p id={`${htmlFor}-error`} className="mt-1 text-2xs text-danger">
+          {error}
+        </p>
+      ) : hint ? (
+        <p id={`${htmlFor}-hint`} className="mt-1 text-2xs text-fg-subtle">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+export function Input({ className, invalid, ...rest }: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
+  return <input aria-invalid={invalid || undefined} aria-describedby={invalid && rest.id ? `${rest.id}-error` : undefined} className={control(className)} {...rest} />
+}
+
+export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <select className={clsx(control(className), 'pr-8')} {...rest}>
+      {children}
+    </select>
+  )
+}
+
+export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea className={clsx(control(className), 'h-auto min-h-20 py-2')} {...rest} />
+}
+
+/** Page heading row shared by module pages. */
+export function PageHeader({ title, description, icon: Icon, actions }: { title: string; description?: string; icon?: LucideIcon; actions?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center gap-3">
+        {Icon && (
+          <span className="flex size-9 items-center justify-center rounded-lg border border-border bg-surface shadow-card">
+            <Icon className="size-[18px] text-fg-muted" aria-hidden />
+          </span>
+        )}
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+          {description && <p className="text-[13px] text-fg-subtle">{description}</p>}
+        </div>
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </div>
+  )
+}
+
+export function InlineAlert({ tone = 'danger', children }: { tone?: 'danger' | 'success' | 'warning' | 'accent'; children: ReactNode }) {
+  const c = { danger: 'border-danger/30 bg-danger-soft text-danger', success: 'border-success/30 bg-success-soft text-success', warning: 'border-warning/30 bg-warning-soft text-warning', accent: 'border-accent/30 bg-accent-soft text-accent' }
+  return (
+    <div role={tone === 'danger' ? 'alert' : 'status'} className={clsx('rounded-lg border px-3 py-2 text-xs', c[tone])}>
+      {children}
     </div>
   )
 }

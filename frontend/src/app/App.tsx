@@ -1,16 +1,16 @@
 import { createBrowserRouter, RouterProvider } from 'react-router'
 import { ThemeProvider } from '../theme/ThemeProvider'
 import { routes } from './routes'
-import { SessionProvider } from './session'
+import { AuthProvider } from './session'
 
 const router = createBrowserRouter(routes)
 
 export function App() {
   return (
     <ThemeProvider>
-      <SessionProvider>
+      <AuthProvider>
         <RouterProvider router={router} />
-      </SessionProvider>
+      </AuthProvider>
     </ThemeProvider>
   )
 }

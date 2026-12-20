@@ -118,7 +118,12 @@ class AuthIntegrationTest extends IntegrationTest {
         HttpCookie rotated = refreshCookie(c);
         assertThat(rotated.getValue()).isNotEqualTo(original.getValue());
 
-        // An attacker replays the stolen original token.
+
+        // The legitimate client keeps using the app and rotates again, so the original's direct replacement is spent.
+        assertThat(c.post("/api/v1/auth/refresh", null).status()).isEqualTo(200);
+        rotated = refreshCookie(c);
+
+        // An attacker replays the stolen original token. Outside the concurrent-refresh grace case, this is theft.
         ApiClient attacker = newClient();
         attacker.cookies().getCookieStore().add(java.net.URI.create("http://localhost"), original);
         var replay = attacker.send("POST", "/api/v1/auth/refresh", null,
@@ -129,6 +134,20 @@ class AuthIntegrationTest extends IntegrationTest {
         var afterReuse = newClient().send("POST", "/api/v1/auth/refresh", null,
                 java.util.Map.of("Cookie", "nova_refresh=" + rotated.getValue()));
         assertThat(afterReuse.status()).isEqualTo(401);
+    }
+
+    @Test
+    void concurrentRefreshWithinGraceWindowDoesNotLogOut() {
+        ApiClient c = newClient();
+        register(c, uniqueEmail());
+        String original = refreshCookie(c).getValue();
+        assertThat(c.post("/api/v1/auth/refresh", null).status()).isEqualTo(200);
+        // A second tab presents the same (just-rotated) token a moment later.
+        ApiClient otherTab = newClient();
+        var replay = otherTab.send("POST", "/api/v1/auth/refresh", null, java.util.Map.of("Cookie", "nova_refresh=" + original));
+        assertThat(replay.status()).as(replay.body()).isEqualTo(200);
+        // The first tab's session is still valid.
+        assertThat(c.post("/api/v1/auth/refresh", null).status()).isEqualTo(200);
     }
 
     @Test
@@ -154,6 +173,10 @@ class AuthIntegrationTest extends IntegrationTest {
         assertThat(ok.status()).isEqualTo(200);
         assertThat(ok.json().get("displayName").asString()).isEqualTo("Priya");
         assertThat(ok.json().get("timezone").asString()).isEqualTo("Europe/London");
+
+        var legacy = c.patch("/api/v1/me", """
+                {"timezone":"Asia/Calcutta"}""");
+        assertThat(legacy.json().get("timezone").asString()).isEqualTo("Asia/Kolkata");
 
         var bad = c.patch("/api/v1/me", """
                 {"timezone":"Mars/Olympus"}""");

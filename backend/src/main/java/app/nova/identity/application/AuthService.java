@@ -8,6 +8,7 @@ import app.nova.identity.infrastructure.UserRepository;
 import app.nova.shared.Ids;
 import app.nova.shared.error.ApiException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.Locale;
@@ -75,8 +76,10 @@ public class AuthService {
         return startSession(user, UUID.randomUUID(), clock.instant());
     }
 
+    static final Duration REUSE_GRACE = Duration.ofSeconds(10);
+
     /**
-     * Rotates a refresh token. Presenting a token that was already rotated means it was stolen or replayed:
+     * Rotates a refresh token. Presenting a token that was already rotated (outside a short grace window) means it was stolen or replayed:
      * the whole family is revoked and the user must sign in again.
      */
     @Transactional(noRollbackFor = ApiException.class)
@@ -88,6 +91,16 @@ public class AuthService {
         RefreshToken current = refreshTokens.findByTokenHash(TokenService.sha256(rawRefreshToken))
                 .orElseThrow(() -> ApiException.unauthorized("Session expired. Sign in again."));
         if (current.getRevokedAt() != null && current.getReplacedBy() != null) {
+            // Grace window: two tabs (or a retried request) refreshing at the same moment present the same token.
+            // A replay within a few seconds of rotation, while the replacement is still live, gets a sibling token
+            // in the same family instead of logging the user out. Older replays are treated as theft.
+            boolean concurrent = Duration.between(current.getRevokedAt(), now).compareTo(REUSE_GRACE) <= 0
+                    && refreshTokens.findById(current.getReplacedBy()).map(r -> r.isUsable(now)).orElse(false);
+            if (concurrent) {
+                User user = users.findById(current.getUserId()).filter(User::isActive)
+                        .orElseThrow(() -> ApiException.unauthorized("Session expired. Sign in again."));
+                return startSession(user, current.getFamilyId(), now);
+            }
             refreshTokens.revokeFamily(current.getFamilyId(), now);
             log.warn("Refresh token reuse detected; revoked family={} user={}", current.getFamilyId(), current.getUserId());
             throw ApiException.unauthorized("Session expired. Sign in again.");
@@ -121,10 +134,20 @@ public class AuthService {
         return email.trim().toLowerCase(Locale.ROOT);
     }
 
+    /** Legacy IANA names some browsers still report, mapped to their current names. */
+    private static final java.util.Map<String, String> LEGACY_ZONES = java.util.Map.of(
+            "Asia/Calcutta", "Asia/Kolkata",
+            "Asia/Katmandu", "Asia/Kathmandu",
+            "Asia/Rangoon", "Asia/Yangon",
+            "Asia/Saigon", "Asia/Ho_Chi_Minh",
+            "Asia/Dacca", "Asia/Dhaka",
+            "Europe/Kiev", "Europe/Kyiv");
+
     static String validZone(String timezone) {
         if (timezone == null || timezone.isBlank()) return "Asia/Kolkata";
         try {
-            return ZoneId.of(timezone).getId();
+            String id = ZoneId.of(timezone.trim()).getId();
+            return LEGACY_ZONES.getOrDefault(id, id);
         } catch (Exception e) {
             throw ApiException.badRequest("Unknown timezone: " + timezone);
         }

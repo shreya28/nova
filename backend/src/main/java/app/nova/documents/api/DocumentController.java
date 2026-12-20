@@ -89,11 +89,13 @@ public class DocumentController {
         return DocumentResponse.from(service.get(CurrentUser.id(), id));
     }
 
-    /** Extracted text (for preview). */
-    @GetMapping(value = "/{id}/text", produces = MediaType.TEXT_PLAIN_VALUE)
-    public String text(@PathVariable UUID id) {
+    public record DocumentText(String text) {}
+
+    /** Extracted text (for preview), as JSON like every other endpoint. */
+    @GetMapping("/{id}/text")
+    public DocumentText text(@PathVariable UUID id) {
         String t = service.get(CurrentUser.id(), id).getTextContent();
-        return t == null ? "" : t;
+        return new DocumentText(t == null ? "" : t);
     }
 
     /** Always served as an attachment with the server-detected type, so uploaded files can't run in NOVA's origin. */

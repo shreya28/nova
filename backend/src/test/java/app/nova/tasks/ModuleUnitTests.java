@@ -52,6 +52,11 @@ class ModuleUnitTests {
         assertThat(parser.parse("File ITR on 31 Jul", NOW).dueAt().toLocalDate()).isEqualTo(LocalDate.of(2027, 7, 31));
         assertThat(parser.parse("Renew licence 2027-03-05", NOW).dueAt().toLocalDate()).isEqualTo(LocalDate.of(2027, 3, 5));
         assertThat(parser.parse("Follow up in 3 days", NOW).dueAt().toLocalDate()).isEqualTo(LocalDate.of(2026, 12, 23));
+        var every3 = parser.parse("Water plants every 3 days", NOW);
+        assertThat(every3.title()).isEqualTo("Water plants");
+        assertThat(every3.recurrenceRule()).isEqualTo("FREQ=DAILY;INTERVAL=3");
+        assertThat(parser.parse("Payslip review every other week", NOW).recurrenceRule()).isEqualTo("FREQ=WEEKLY;INTERVAL=2");
+        assertThat(parser.parse("Stand-up daily", NOW).recurrenceRule()).isEqualTo("FREQ=DAILY");
         assertThat(parser.parse("Just a plain task", NOW).dueAt()).isNull();
         assertThat(parser.parse("tomorrow", NOW).title()).isEqualTo("tomorrow");
     }

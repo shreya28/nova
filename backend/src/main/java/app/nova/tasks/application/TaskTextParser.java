@@ -22,7 +22,7 @@ public class TaskTextParser {
     public record ParsedTask(String title, ZonedDateTime dueAt, Integer priority, String recurrenceRule, Integer estimatedMinutes) {}
 
     private static final Pattern PRIORITY = Pattern.compile("(?i)(?:^|\\s)(?:!(high|urgent|medium|low)|\\bp([1-4]))\\b");
-    private static final Pattern RECUR = Pattern.compile("(?i)\\b(?:every\\s+(day|week|month)|(daily|weekly|monthly))\\b");
+    private static final Pattern RECUR = Pattern.compile("(?i)\\b(?:every\\s+(?:(\\d{1,2}|other)\\s+)?(days?|weeks?|months?)|(daily|weekly|monthly))\\b");
     private static final Pattern DURATION = Pattern.compile("(?i)(?:^|\\s)~\\s*(\\d{1,4})\\s*(m|min|mins|h|hr|hrs|hours?)\\b");
     private static final Pattern TIME = Pattern.compile("(?i)\\b(?:at\\s+)?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)\\b|\\bat\\s+(\\d{1,2}):(\\d{2})\\b");
     private static final Pattern IN_DAYS = Pattern.compile("(?i)\\bin\\s+(\\d{1,3})\\s+days?\\b");
@@ -51,8 +51,11 @@ public class TaskTextParser {
         }
         m = RECUR.matcher(text);
         if (m.find()) {
-            String unit = (m.group(1) != null ? m.group(1) : m.group(2)).toLowerCase(Locale.ROOT);
+            String unit = (m.group(2) != null ? m.group(2) : m.group(3)).toLowerCase(Locale.ROOT);
             rule = unit.startsWith("day") || unit.equals("daily") ? "FREQ=DAILY" : unit.startsWith("week") ? "FREQ=WEEKLY" : "FREQ=MONTHLY";
+            String n = m.group(1);
+            int interval = n == null ? 1 : n.equalsIgnoreCase("other") ? 2 : Integer.parseInt(n);
+            if (interval > 1 && interval <= 99) rule += ";INTERVAL=" + interval;
             text = cut(text, m);
         }
         m = DURATION.matcher(text);

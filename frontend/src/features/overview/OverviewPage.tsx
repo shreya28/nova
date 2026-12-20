@@ -1,258 +1,271 @@
 import clsx from 'clsx'
-import { lazy, Suspense, useState } from 'react'
-import { Bot, CalendarClock, CheckCircle2, Circle, Clock, FileText, Info, Lightbulb, ListChecks, Receipt, Repeat, Sparkles, TrendingUp, Wallet } from 'lucide-react'
+import { CalendarClock, CheckCircle2, Circle, Clock, ListChecks, Receipt, Repeat, Sparkles, Wallet } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useSession } from '../../app/session'
-import { Badge, Button, Card, CardHeader, Dot, Skeleton } from '../../components/ui/primitives'
-import { agentActivity, briefing, deadlines, priorityTasks, recentActivity, recommendations, schedule, spending, stats } from './sampleData'
+import { Badge, Card, CardHeader, Dot, EmptyState, InlineAlert, Progress, Skeleton } from '../../components/ui/primitives'
+import { api, errorMessage } from '../../lib/api'
+import { addDays, formatINR, formatLocalDate, formatTime, relativeDue, todayIn, zonedToIso } from '../../lib/format'
+import type { Bill, CalendarEvent, FinanceSummary, Page, Slot, Subscription, Task } from '../../lib/types'
+import { useApi } from '../../lib/useApi'
 
-// Charts pull in Recharts; load them lazily so the shell paints first.
-const ProductivityChart = lazy(() => import('./charts').then((m) => ({ default: m.ProductivityChart })))
-const SpendingChart = lazy(() => import('./charts').then((m) => ({ default: m.SpendingChart })))
-
-function greeting(date: Date) {
-  const h = date.getHours()
-  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
+function greeting(hour: number) {
+  return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
 }
 
-const kindStyles = {
-  meeting: 'border-l-accent',
-  personal: 'border-l-success',
-  focus: 'border-l-warning bg-warning-soft/50',
-} as const
-
-const priorityLabel: Record<number, { label: string; tone: 'danger' | 'warning' | 'neutral' }> = {
-  1: { label: 'P1', tone: 'danger' },
-  2: { label: 'P2', tone: 'warning' },
-  3: { label: 'P3', tone: 'neutral' },
+function currentHour(timeZone: string) {
+  return Number(new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', hourCycle: 'h23' }).format(new Date()))
 }
 
-const deadlineIcon = { bill: Receipt, deadline: CalendarClock, subscription: Repeat }
-
-function ChartFallback() {
-  return <Skeleton className="h-48" />
+interface Deadline {
+  key: string
+  title: string
+  when: string
+  kind: 'bill' | 'task' | 'subscription'
+  amountMinor?: number
+  urgent: boolean
 }
+
+const kindIcon = { bill: Receipt, task: CalendarClock, subscription: Repeat }
 
 export function OverviewPage() {
-  const { user, isSample } = useSession()
-  const [now] = useState(() => new Date())
+  const { user } = useSession()
+  const tz = user.timezone
+  const today = todayIn(tz)
+  const [hour] = useState(() => currentHour(tz))
+  const [now] = useState(() => Date.now())
+  const dayFrom = zonedToIso(today, '00:00', tz)
+  const dayTo = zonedToIso(addDays(today, 1), '00:00', tz)
+
+  const tasks = useApi<Page<Task>>('/tasks?size=200')
+  const events = useApi<CalendarEvent[]>(`/calendar/events?from=${encodeURIComponent(dayFrom)}&to=${encodeURIComponent(dayTo)}`)
+  const slots = useApi<Slot[]>(`/calendar/availability?from=${encodeURIComponent(dayFrom)}&to=${encodeURIComponent(dayTo)}&minMinutes=30`)
+  const summary = useApi<FinanceSummary>(`/finance/summary?month=${today.slice(0, 7)}`)
+  const bills = useApi<Bill[]>('/finance/bills?status=DUE')
+  const subs = useApi<Subscription[]>('/finance/subscriptions')
+  const [actionError, setActionError] = useState<string>()
+
+  const open = useMemo(() => (tasks.data?.items ?? []).filter((t) => t.status !== 'DONE'), [tasks.data])
+  const overdue = open.filter((t) => t.dueAt && Date.parse(t.dueAt) < now)
+  const dueToday = open.filter((t) => t.dueAt && Date.parse(t.dueAt) >= now && Date.parse(t.dueAt) < Date.parse(dayTo))
+  const priority = useMemo(
+    () =>
+      [...open]
+        .sort((a, b) => a.priority - b.priority || (a.dueAt ? Date.parse(a.dueAt) : Infinity) - (b.dueAt ? Date.parse(b.dueAt) : Infinity))
+        .slice(0, 6),
+    [open],
+  )
+  const freeMinutes = (slots.data ?? []).reduce((s, x) => s + x.minutes, 0)
+
+  const deadlines = useMemo<Deadline[]>(() => {
+    const horizon = addDays(today, 14)
+    const list: Deadline[] = []
+    for (const b of bills.data ?? []) if (b.dueOn <= horizon) list.push({ key: `b${b.id}`, title: b.provider, when: b.dueOn, kind: 'bill', amountMinor: b.amountMinor, urgent: b.dueOn <= addDays(today, 3) })
+    for (const s of subs.data ?? [])
+      if (s.status === 'ACTIVE' && s.nextChargeOn <= horizon) list.push({ key: `s${s.id}`, title: `${s.name} renews`, when: s.nextChargeOn, kind: 'subscription', amountMinor: s.amountMinor, urgent: false })
+    for (const t of open) {
+      if (!t.dueAt) continue
+      const d = todayIn(tz, new Date(t.dueAt))
+      if (d <= addDays(today, 7)) list.push({ key: `t${t.id}`, title: t.title, when: d, kind: 'task', urgent: d <= today })
+    }
+    return list.sort((a, b) => a.when.localeCompare(b.when)).slice(0, 6)
+  }, [bills.data, subs.data, open, today, tz])
+
+  async function complete(t: Task) {
+    setActionError(undefined)
+    try {
+      const u = await api.post<Task>(`/tasks/${t.id}/complete`)
+      tasks.setData((p) => p && { ...p, items: p.items.map((x) => (x.id === u.id ? u : x)) })
+      if (u.recurrenceRule) tasks.reload()
+    } catch (e) {
+      setActionError(errorMessage(e))
+    }
+  }
+
   const firstName = user.displayName.split(' ')[0]
-  const [tasks, setTasks] = useState(priorityTasks)
-  const doneCount = tasks.filter((t) => t.done).length
-  const spent = spending.reduce((s, c) => s + c.amount, 0)
-  const over = spending.filter((c) => c.amount > c.budget)
+  const loadingAny = tasks.loading && !tasks.data
+  const summaryLine = loadingAny
+    ? null
+    : [
+        overdue.length ? `${overdue.length} overdue ${overdue.length === 1 ? 'task' : 'tasks'}` : null,
+        dueToday.length ? `${dueToday.length} due later today` : null,
+        events.data ? `${events.data.length} ${events.data.length === 1 ? 'event' : 'events'} today` : null,
+        slots.data ? `${Math.floor(freeMinutes / 60)}h ${freeMinutes % 60}m free in working hours` : null,
+        bills.data?.length ? `${bills.data.length} unpaid ${bills.data.length === 1 ? 'bill' : 'bills'}` : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-      {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-fg-subtle">
-            {now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-          </p>
+          <p className="text-xs font-medium text-fg-subtle">{formatLocalDate(today, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-fg sm:text-[28px]">
-            {greeting(now)}, {firstName}
+            {greeting(hour)}, {firstName}
           </h1>
+          <div className="mt-1 min-h-5 text-[13px] text-fg-muted">{summaryLine ?? <Skeleton className="h-4 w-72" />}</div>
         </div>
-        <div className="flex gap-2">
-          <Button icon={ListChecks} onClick={() => undefined} disabled title="Available in Phase 3">
-            Plan my day
-          </Button>
-          <Link to="/assistant" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg shadow-card hover:bg-accent-hover">
-            <Sparkles className="size-4" aria-hidden />
-            Ask NOVA
-          </Link>
-        </div>
+        <Link to="/tasks" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg shadow-card hover:bg-accent-hover">
+          <ListChecks className="size-4" aria-hidden />
+          Add a task
+        </Link>
       </div>
 
-      {isSample && (
-        <div role="note" className="mt-5 flex items-start gap-2.5 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-xs text-fg-muted">
-          <Info className="mt-px size-4 shrink-0 text-accent" aria-hidden />
-          <p>
-            <span className="font-medium text-fg">You're viewing sample data.</span> This overview shows how NOVA will look with your information. Live tasks, events and
-            finances replace it once accounts and modules are connected.
-          </p>
+      {actionError && (
+        <div className="mt-4">
+          <InlineAlert>{actionError}</InlineAlert>
         </div>
       )}
 
-      {/* Briefing */}
-      <Card className="mt-5 overflow-hidden">
-        <div className="grid gap-0 lg:grid-cols-[1.4fr_1fr]">
-          <div className="p-5 sm:p-6">
-            <div className="flex items-center gap-2">
-              <span className="flex size-6 items-center justify-center rounded-md bg-accent-soft">
-                <Sparkles className="size-3.5 text-accent" aria-hidden />
-              </span>
-              <h2 className="text-[13px] font-semibold">Daily briefing</h2>
-              <Badge>Generated 07:00</Badge>
-            </div>
-            <p className="mt-3 text-[15px] leading-relaxed text-fg">{briefing.summary}</p>
-          </div>
-          <ul className="space-y-3 border-t border-border bg-surface-2/50 p-5 sm:p-6 lg:border-t-0 lg:border-l">
-            {briefing.highlights.map((h) => (
-              <li key={h.label} className="flex gap-2.5 text-[13px] leading-snug text-fg-muted">
-                <span className="mt-1.5">
-                  <Dot tone={h.tone} />
-                </span>
-                {h.label}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </Card>
-
-      {/* Stats */}
       <dl className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {stats.map((s) => (
-          <div key={s.label} className="rounded-card border border-border bg-surface px-4 py-3.5 shadow-card">
-            <dt className="text-xs text-fg-subtle">{s.label}</dt>
-            <dd className="mt-1 text-xl font-semibold tracking-tight tabular-nums">{s.value}</dd>
-            <dd className={clsx('mt-0.5 text-2xs', s.tone === 'success' ? 'text-success' : s.tone === 'warning' ? 'text-warning' : 'text-fg-subtle')}>{s.delta}</dd>
-          </div>
-        ))}
+        <StatTile label="Open tasks" value={tasks.data ? String(open.length) : null} sub={tasks.data ? (overdue.length ? `${overdue.length} overdue` : 'None overdue') : undefined} tone={overdue.length ? 'danger' : 'success'} />
+        <StatTile label="Events today" value={events.data ? String(events.data.length) : null} sub={slots.data ? `${Math.floor(freeMinutes / 60)}h ${freeMinutes % 60}m free` : undefined} />
+        <StatTile label="Spent this month" value={summary.data ? formatINR(summary.data.expenseMinor, { whole: true }) : null} sub={summary.data ? `Income ${formatINR(summary.data.incomeMinor, { whole: true })}` : undefined} />
+        <StatTile
+          label="Bills due"
+          value={bills.data ? formatINR(bills.data.reduce((s, b) => s + b.amountMinor, 0), { whole: true }) : null}
+          sub={bills.data ? `${bills.data.length} unpaid` : undefined}
+          tone={bills.data?.some((b) => b.overdue) ? 'danger' : undefined}
+        />
       </dl>
 
-      {/* Schedule + tasks */}
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <Card>
-          <CardHeader title="Today's schedule" icon={Clock} description={`${schedule.length} events · 3h 40m free`} action={<Link to="/calendar" className="text-xs font-medium text-accent hover:underline">Calendar</Link>} />
-          <ol className="space-y-1.5 px-5 pb-5">
-            {schedule.map((e) => (
-              <li key={e.title} className="flex gap-3">
-                <span className="w-11 shrink-0 pt-2 text-right text-2xs tabular-nums text-fg-subtle">{e.time}</span>
-                <div className={clsx('flex-1 rounded-md border-l-2 px-3 py-1.5', kindStyles[e.kind])}>
-                  <p className="text-[13px] font-medium text-fg">{e.title}</p>
-                  <p className="text-2xs text-fg-subtle">
-                    {e.time}–{e.end} · {e.meta}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
+          <CardHeader title="Today's schedule" icon={Clock} action={<Link to="/calendar" className="text-xs font-medium text-accent hover:underline">Calendar</Link>} />
+          <div className="px-5 pb-5">
+            {events.loading && !events.data ? (
+              <Skeleton className="h-24" />
+            ) : events.error ? (
+              <InlineAlert>{errorMessage(events.error)}</InlineAlert>
+            ) : !events.data?.length ? (
+              <p className="text-[13px] text-fg-subtle">Nothing scheduled today.</p>
+            ) : (
+              <ol className="space-y-1.5">
+                {events.data.map((e) => (
+                  <li key={e.id} className="flex gap-3">
+                    <span className="w-14 shrink-0 pt-1.5 text-right text-2xs tabular-nums text-fg-subtle">{e.allDay ? 'All day' : formatTime(e.startsAt, tz)}</span>
+                    <div className="flex-1 rounded-md border-l-2 border-l-accent bg-accent-soft/30 px-3 py-1.5">
+                      <p className="text-[13px] font-medium text-fg">{e.title}</p>
+                      <p className="text-2xs text-fg-subtle">
+                        {formatTime(e.startsAt, tz)}–{formatTime(e.endsAt, tz)}
+                        {e.location && ` · ${e.location}`}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
         </Card>
 
         <Card>
-          <CardHeader
-            title="Priority tasks"
-            icon={ListChecks}
-            description={`${doneCount} of ${tasks.length} done · ranked by NOVA`}
-            action={<Link to="/tasks" className="text-xs font-medium text-accent hover:underline">All tasks</Link>}
-          />
-          <ul className="px-2 pb-3">
-            {tasks.map((t) => {
-              const p = priorityLabel[t.priority]
-              return (
-                <li key={t.id}>
-                  <label className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-surface-hover">
-                    <input
-                      type="checkbox"
-                      className="peer sr-only"
-                      checked={t.done}
-                      onChange={() => setTasks((all) => all.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)))}
-                    />
-                    {t.done ? <CheckCircle2 className="size-[18px] shrink-0 text-success" aria-hidden /> : <Circle className="size-[18px] shrink-0 text-border-strong" aria-hidden />}
-                    <span className="min-w-0 flex-1">
-                      <span className={clsx('block truncate text-[13px]', t.done ? 'text-fg-subtle line-through' : 'text-fg')}>{t.title}</span>
-                      <span className="text-2xs text-fg-subtle">
-                        {t.due} · ~{t.estimate}
+          <CardHeader title="Priority tasks" icon={ListChecks} description="Most urgent first, then soonest due" action={<Link to="/tasks" className="text-xs font-medium text-accent hover:underline">All tasks</Link>} />
+          <div className="px-3 pb-4">
+            {loadingAny ? (
+              <Skeleton className="mx-2 h-24" />
+            ) : tasks.error ? (
+              <div className="px-2">
+                <InlineAlert>{errorMessage(tasks.error)}</InlineAlert>
+              </div>
+            ) : priority.length === 0 ? (
+              <EmptyState icon={CheckCircle2} title="All clear" description="No open tasks. Add one from My Tasks." />
+            ) : (
+              <ul>
+                {priority.map((t) => {
+                  const due = t.dueAt ? relativeDue(t.dueAt) : null
+                  return (
+                    <li key={t.id} className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-surface-hover">
+                      <button type="button" onClick={() => complete(t)} aria-label={`Complete "${t.title}"`} className="text-fg-subtle hover:text-accent">
+                        <Circle className="size-[18px]" aria-hidden />
+                      </button>
+                      <span className="min-w-0 flex-1 truncate text-[13px] text-fg">{t.title}</span>
+                      {t.priority <= 2 && <Badge tone={t.priority === 1 ? 'danger' : 'warning'}>{t.priority === 1 ? 'Urgent' : 'High'}</Badge>}
+                      {due && <span className={clsx('shrink-0 text-2xs tabular-nums', due.overdue ? 'font-medium text-danger' : 'text-fg-subtle')}>{due.label}</span>}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader title="Coming up" icon={CalendarClock} description="Next 14 days: bills, renewals and task deadlines" />
+          <div className="px-5 pb-5">
+            {deadlines.length === 0 ? (
+              <p className="text-[13px] text-fg-subtle">Nothing due in the next two weeks.</p>
+            ) : (
+              <ul className="space-y-2">
+                {deadlines.map((d) => {
+                  const Icon = kindIcon[d.kind]
+                  return (
+                    <li key={d.key} className="flex items-center gap-3">
+                      <span className={clsx('flex size-7 shrink-0 items-center justify-center rounded-md', d.urgent ? 'bg-danger-soft' : 'bg-surface-2')}>
+                        <Icon className={clsx('size-3.5', d.urgent ? 'text-danger' : 'text-fg-subtle')} aria-hidden />
                       </span>
-                    </span>
-                    <Badge tone={p.tone}>{p.label}</Badge>
-                  </label>
-                </li>
-              )
-            })}
-          </ul>
-        </Card>
-      </div>
-
-      {/* Charts + deadlines */}
-      <div className="mt-5 grid gap-5 lg:grid-cols-3">
-        <Card>
-          <CardHeader title="Productivity" icon={TrendingUp} description="Tasks planned vs. completed, last 7 days" />
-          <div className="px-3 pb-4">
-            <Suspense fallback={<ChartFallback />}>
-              <ProductivityChart />
-            </Suspense>
+                      <span className="min-w-0 flex-1 truncate text-[13px] text-fg">{d.title}</span>
+                      {d.amountMinor !== undefined && <span className="text-xs tabular-nums text-fg-muted">{formatINR(d.amountMinor)}</span>}
+                      <span className={clsx('w-16 shrink-0 text-right text-2xs tabular-nums', d.urgent ? 'font-medium text-danger' : 'text-fg-subtle')}>
+                        {d.when === today ? 'Today' : formatLocalDate(d.when, { day: 'numeric', month: 'short' })}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
           </div>
         </Card>
+
         <Card>
-          <CardHeader title="Spending this month" icon={Wallet} description={`₹${spent.toLocaleString('en-IN')} spent · ${over.length} category over budget`} />
-          <div className="px-3 pb-4">
-            <Suspense fallback={<ChartFallback />}>
-              <SpendingChart />
-            </Suspense>
+          <CardHeader title="Spending this month" icon={Wallet} action={<Link to="/finance" className="text-xs font-medium text-accent hover:underline">Finance</Link>} />
+          <div className="px-5 pb-5">
+            {summary.loading && !summary.data ? (
+              <Skeleton className="h-24" />
+            ) : summary.error ? (
+              <InlineAlert>{errorMessage(summary.error)}</InlineAlert>
+            ) : !summary.data?.byCategory.length ? (
+              <p className="text-[13px] text-fg-subtle">No spending recorded this month.</p>
+            ) : (
+              <ul className="space-y-3">
+                {summary.data.byCategory.slice(0, 5).map((c) => {
+                  const pct = c.budgetMinor ? (c.spentMinor / c.budgetMinor) * 100 : (c.spentMinor / Math.max(1, summary.data!.expenseMinor)) * 100
+                  return (
+                    <li key={c.category}>
+                      <div className="mb-1 flex justify-between text-xs">
+                        <span className="flex items-center gap-1.5 font-medium text-fg">
+                          <Dot tone={c.budgetMinor && pct > 100 ? 'danger' : 'accent'} />
+                          {c.category}
+                        </span>
+                        <span className="tabular-nums text-fg-subtle">
+                          {formatINR(c.spentMinor, { whole: true })}
+                          {c.budgetMinor && ` of ${formatINR(c.budgetMinor, { whole: true })}`}
+                        </span>
+                      </div>
+                      <Progress value={pct} tone={c.budgetMinor && pct > 100 ? 'danger' : 'accent'} label={c.budgetMinor ? `${c.category} budget used` : `${c.category} share of spending`} />
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
           </div>
         </Card>
-        <Card>
-          <CardHeader title="Upcoming deadlines" icon={CalendarClock} description="Bills, renewals and due dates" />
-          <ul className="space-y-1 px-2 pb-3">
-            {deadlines.map((d) => {
-              const Icon = deadlineIcon[d.kind]
-              return (
-                <li key={d.title} className="flex items-center gap-3 rounded-lg px-3 py-2">
-                  <span className={clsx('flex size-8 shrink-0 items-center justify-center rounded-lg', d.tone === 'warning' ? 'bg-warning-soft text-warning' : 'bg-surface-2 text-fg-subtle')}>
-                    <Icon className="size-4" aria-hidden />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] text-fg">{d.title}</span>
-                    <span className="text-2xs text-fg-subtle">{d.when}</span>
-                  </span>
-                  {d.amount && <span className="text-[13px] font-medium tabular-nums">{d.amount}</span>}
-                </li>
-              )
-            })}
-          </ul>
-        </Card>
       </div>
 
-      {/* Agents + recommendations + activity */}
-      <div className="mt-5 grid gap-5 lg:grid-cols-3">
-        <Card>
-          <CardHeader title="Agent activity" icon={Bot} action={<Link to="/agents" className="text-xs font-medium text-accent hover:underline">View all</Link>} />
-          <ul className="space-y-3.5 px-5 pb-5">
-            {agentActivity.map((a) => (
-              <li key={a.action} className="flex gap-3">
-                <span className="mt-1.5">
-                  <Dot tone={a.status === 'awaiting' ? 'warning' : 'success'} />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-[13px] text-fg">{a.action}</p>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-2xs text-fg-subtle">
-                    {a.agent} · {a.when}
-                    {a.status === 'awaiting' && <Badge tone="warning">Needs approval</Badge>}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-
-        <Card>
-          <CardHeader title="Recommendations" icon={Lightbulb} description="Suggestions only — nothing changes without you" />
-          <ul className="divide-y divide-border px-5 pb-2">
-            {recommendations.map((r) => (
-              <li key={r.title} className="py-3">
-                <p className="text-[13px] font-medium text-fg">{r.title}</p>
-                <p className="mt-0.5 text-xs text-fg-subtle">{r.reason}</p>
-              </li>
-            ))}
-          </ul>
-        </Card>
-
-        <Card>
-          <CardHeader title="Recent activity" icon={FileText} action={<Link to="/activity" className="text-xs font-medium text-accent hover:underline">History</Link>} />
-          <ol className="relative mx-5 mb-5 space-y-4 border-l border-border pl-4">
-            {recentActivity.map((r) => (
-              <li key={r.text} className="relative">
-                <span className="absolute top-1.5 -left-[21px] size-2 rounded-full border-2 border-surface bg-border-strong" aria-hidden />
-                <p className="text-[13px] text-fg">{r.text}</p>
-                <p className="text-2xs text-fg-subtle">{r.when}</p>
-              </li>
-            ))}
-          </ol>
-        </Card>
+      <div className="mt-5 flex items-start gap-2.5 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-xs text-fg-muted" role="note">
+        <Sparkles className="mt-px size-4 shrink-0 text-accent" aria-hidden />
+        <p>The AI assistant, daily AI briefing and agents are in development (Phases 5–6). Everything on this page comes straight from your own data.</p>
       </div>
+    </div>
+  )
+}
+
+function StatTile({ label, value, sub, tone }: { label: string; value: string | null; sub?: string; tone?: 'success' | 'danger' }) {
+  return (
+    <div className="rounded-card border border-border bg-surface px-4 py-3.5 shadow-card">
+      <dt className="text-xs text-fg-subtle">{label}</dt>
+      <dd className="mt-1 text-xl font-semibold tracking-tight tabular-nums">{value ?? <Skeleton className="h-6 w-16" />}</dd>
+      {sub && <dd className={clsx('mt-0.5 text-2xs', tone === 'danger' ? 'text-danger' : tone === 'success' ? 'text-success' : 'text-fg-subtle')}>{sub}</dd>}
     </div>
   )
 }

@@ -139,6 +139,13 @@ public class DocumentService {
         });
     }
 
+    /** Erases the user's files from disk after their account deletion commits (rows are already gone via cascade). */
+    @org.springframework.transaction.event.TransactionalEventListener
+    public void onAccountDeleted(app.nova.shared.events.AccountDeleted event) {
+        storage.deleteUserFolder(event.userId());
+        log.info("Deleted stored documents for removed account {}", event.userId());
+    }
+
     /** Keeps the visible name only: strips paths and control characters, caps length. */
     static String sanitize(String name) {
         if (name == null || name.isBlank()) return "document";
