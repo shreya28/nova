@@ -33,7 +33,7 @@ public class MeController {
 
     @PatchMapping
     public UserResponse update(@Valid @RequestBody UpdateProfileRequest req) {
-        return UserResponse.from(users.updateProfile(CurrentUser.id(), req.displayName(), req.timezone()));
+        return UserResponse.from(users.updateProfile(CurrentUser.id(), req.displayName(), req.timezone(), req.aiLocalOnly()));
     }
 
     @DeleteMapping

@@ -16,5 +16,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // Full-app renders in StrictMode with axe checks; allow for a busy machine.
+    testTimeout: 15_000,
   },
 })

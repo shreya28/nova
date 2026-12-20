@@ -12,7 +12,7 @@
 | Spark / Airflow | **Not planned** | Per-user data volume is small (thousands of rows, not billions). Kafka consumers + scheduled Spring jobs cover ingestion, validation and enrichment. Revisit only if a batch workload provably outgrows a single JVM. |
 | Kubernetes | **Not planned** | Docker Compose locally and on any demo VM. K8s operational cost is not justified for one app + one ML service. |
 | Cost | **₹0 — free-only constraint** | Every component must be free to run. No paid APIs, no paid managed cloud services. See §5. |
-| AI model | **Hybrid: free cloud APIs for general requests, local Ollama for personal data** | Cloud free tiers (Gemini → Groq → OpenRouter) give better quality and speed for non-personal requests; personal finance, documents and memory are processed only by the local model. All behind Spring AI's provider-agnostic interface. See §5. |
+| AI model | **Hybrid: free cloud APIs for general requests, local Ollama for personal data** | Cloud free tiers (Groq → Gemini → OpenRouter, order configurable) give better quality and speed for non-personal requests; personal finance, documents and memory are processed only by the local model. Small hand-written HTTP clients behind one `ChatProvider` interface (Spring AI was not needed for four endpoints and would add a version-coupling risk on Spring Boot 4.2). See §5. |
 | Hosting | **Local Docker Compose; optional free-tier VM for a public demo** | AWS is not free long-term (see §5). Terraform is used only if a free-tier VM is adopted. |
 
 ## 2. High-level view
@@ -51,7 +51,7 @@ Each module is a top-level package under `one.nova` (final package name confirme
 | `calendar` | Events, availability, conflict detection, external-calendar connectors (interface first) |
 | `finance` | Transactions, budgets, subscriptions, bills, reminders — **read/record only, never moves money** |
 | `documents` | Uploads, OCR text, classification, extracted fields, chunks + embeddings |
-| `memory` | User-visible memory items with source, category, retention |
+| `memory` | User-visible memory items with source and category. Implemented inside `intelligence` (Phase 5) to avoid a dependency cycle: the assistant reads memories and memories need the local embedding model. |
 | `intelligence` | LLM gateway, prompt templates, RAG retrieval, structured output parsing |
 | `agents` | Orchestrator, agent definitions, tool registry, permissions, approvals, run history |
 | `automations` | Triggers, conditions, actions, executions |
@@ -80,8 +80,16 @@ Each module is a top-level package under `one.nova` (final package name confirme
 
 | Data class | Examples | Provider chain (first available wins) |
 |---|---|---|
-| `GENERAL` | General chat with no personal context, "how should I plan a study week?", breaking down a task the user typed | Gemini (free tier) → Groq (free tier) → OpenRouter (`:free` models) → local Ollama → no-AI fallback |
+| `GENERAL` | General chat with no personal context, "how should I plan a study week?" | Groq → Gemini → OpenRouter (`:free` models, `data_collection: deny`) → local Ollama → "AI unavailable" |
 | `PERSONAL` | Anything touching documents, finance, memory, or retrieved (RAG) personal context | Local Ollama only → no-AI fallback |
+
+How a message is classified (Phase 5, `DataClassifier` + `AssistantService`):
+1. Deterministic rules: identifiers (email, Indian mobile, PAN, Aadhaar-like and account/card numbers, IFSC, ₹/lakh/crore amounts), "remember…/about me", or a first-person reference to a personal topic (money, documents, tasks, calendar, health, family, home…) → `PERSONAL`.
+2. Otherwise the question is embedded **with the local model** and compared with the user's own document chunks and memories; a match at or above the calibrated threshold (0.58 cosine for nomic-embed-text v1.5) → `PERSONAL` ("relates to your documents/memory").
+3. Sticky: once a conversation is `PERSONAL` it stays `PERSONAL`. The user can also start a private conversation, or switch on "Keep all AI on this device" in Settings.
+4. `GENERAL` prompts carry no personal context at all (no memories, no excerpts, no name). The `ModelRouter` additionally refuses in code to send a `PERSONAL` or local-only request to any non-local provider.
+
+Provider terms checked 20 Dec 2026: Gemini's free tier may use submitted content to improve Google's products and allows human review, and its terms say not to submit personal information; Groq states it does not retain inference data by default; OpenRouter `:free` models vary by provider, so requests set `provider.data_collection = "deny"`. This is why Groq is first in the default order.
 
 Rules:
 - **RAG is not a fallback provider.** RAG is how relevant context (document chunks, memories) is retrieved and attached to a prompt. Any prompt that carries retrieved personal context is automatically `PERSONAL`, so it never goes to a cloud provider.

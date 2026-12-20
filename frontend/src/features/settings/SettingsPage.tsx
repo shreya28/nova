@@ -5,6 +5,7 @@ import { Button, Card, CardHeader, Field, InlineAlert, Input, PageHeader, Select
 import { api, errorMessage } from '../../lib/api'
 import type { User } from '../../lib/types'
 import { useTheme } from '../../theme/ThemeProvider'
+import { AiPrivacyCard } from './AiPrivacyCard'
 
 function timezones(current: string): string[] {
   try {
@@ -99,6 +100,8 @@ export function SettingsPage() {
           </Field>
         </div>
       </Card>
+
+      <AiPrivacyCard />
 
       <Card className="mt-5">
         <CardHeader title="Session" />

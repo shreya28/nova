@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { initialsOf } from '../../lib/format'
 import { AlertTriangle, type LucideIcon } from 'lucide-react'
-import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
+import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode, Ref, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
 
 /* ---------- Button ---------- */
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
@@ -207,8 +207,8 @@ export function Select({ className, children, ...rest }: SelectHTMLAttributes<HT
   )
 }
 
-export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={clsx(control(className), 'h-auto min-h-20 py-2')} {...rest} />
+export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement> }) {
+  return <textarea className={clsx(control(className), 'h-auto py-2', !/(^|\s)min-h-/.test(className ?? '') && 'min-h-20')} {...rest} />
 }
 
 /** Page heading row shared by module pages. */

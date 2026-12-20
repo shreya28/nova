@@ -1,6 +1,9 @@
 spring:
   application:
     name: nova-backend
+  # Local secrets (free AI keys etc.) from the git-ignored .env file, if present.
+  config:
+    import: optional:file:./.env[.properties],optional:file:../.env[.properties]
   profiles:
     default: dev
   jpa:
@@ -55,6 +58,32 @@ server:
   shutdown: graceful
 
 nova:
+  ai:
+    # Requests are classified GENERAL or PERSONAL. PERSONAL ones only ever go to the local model.
+    local:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      chat-model: ${OLLAMA_CHAT_MODEL:granite4.1:3b}
+      embedding-model: ${OLLAMA_EMBEDDING_MODEL:nomic-embed-text:v1.5}
+      timeout: 180s
+    # GENERAL requests try these free cloud providers in order (any without a key is skipped), then the local model.
+    cloud-order: ${AI_CLOUD_ORDER:groq,gemini,openrouter}
+    providers:
+      groq:
+        base-url: https://api.groq.com/openai/v1
+        api-key: ${GROQ_API_KEY:}
+        model: ${GROQ_MODEL:openai/gpt-oss-20b}
+        daily-limit: 95
+      gemini:
+        base-url: https://generativelanguage.googleapis.com/v1beta
+        api-key: ${GEMINI_API_KEY:}
+        model: ${GEMINI_MODEL:gemini-3.6-flash}
+        daily-limit: 200
+      openrouter:
+        base-url: https://openrouter.ai/api/v1
+        api-key: ${OPENROUTER_API_KEY:}
+        model: ${OPENROUTER_MODEL:google/gemma-4-31b-it:free}
+        daily-limit: 45
+    cloud-timeout: 45s
   events:
     topic: nova.events.v1
     partitions: 3

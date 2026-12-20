@@ -44,10 +44,21 @@ public class UserService {
         return users.findById(userId).map(u -> java.time.ZoneId.of(u.getTimezone())).orElse(java.time.ZoneOffset.UTC);
     }
 
+    /** True when the user chose to keep all AI processing on their device. Unknown users are treated as local-only. */
+    @Transactional(readOnly = true)
+    public boolean isAiLocalOnly(UUID userId) {
+        return users.findById(userId).map(User::isAiLocalOnly).orElse(true);
+    }
+
+    @Transactional(readOnly = true)
+    public String timezoneOf(UUID userId) {
+        return zoneOf(userId).getId();
+    }
+
     @Transactional
-    public User updateProfile(UUID userId, String displayName, String timezone) {
+    public User updateProfile(UUID userId, String displayName, String timezone, Boolean aiLocalOnly) {
         User user = get(userId);
-        user.updateProfile(displayName == null ? null : displayName.trim(), timezone == null ? null : AuthService.validZone(timezone), clock.instant());
+        user.updateProfile(displayName == null ? null : displayName.trim(), timezone == null ? null : AuthService.validZone(timezone), aiLocalOnly, clock.instant());
         return user;
     }
 

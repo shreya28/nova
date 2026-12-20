@@ -17,6 +17,19 @@ import org.springframework.test.context.ActiveProfiles;
 @ActiveProfiles("test")
 public abstract class IntegrationTest {
 
+    /** Every AI provider points at the in-process fake; Groq and Gemini get dummy keys, OpenRouter none. */
+    @org.springframework.test.context.DynamicPropertySource
+    static void aiProviders(org.springframework.test.context.DynamicPropertyRegistry r) {
+        FakeAiServer ai = FakeAiServer.get();
+        r.add("nova.ai.local.base-url", () -> ai.url("ollama"));
+        r.add("nova.ai.cloud-order", () -> "groq,gemini,openrouter");
+        r.add("nova.ai.providers.groq.base-url", () -> ai.url("groq"));
+        r.add("nova.ai.providers.groq.api-key", () -> "test-groq-key");
+        r.add("nova.ai.providers.gemini.base-url", () -> ai.url("gemini"));
+        r.add("nova.ai.providers.gemini.api-key", () -> "test-gemini-key");
+        r.add("nova.ai.providers.openrouter.api-key", () -> "");
+    }
+
     @Autowired
     private Environment env;
 

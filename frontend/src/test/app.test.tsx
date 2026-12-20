@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
+import { StrictMode } from 'react'
 import userEvent from '@testing-library/user-event'
 import axe from 'axe-core'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -16,17 +17,20 @@ let fake: ReturnType<typeof createFakeApi>
 function renderAt(path: string, { authed = true } = {}) {
   if (authed) fake.state.signedIn = true
   const router = createMemoryRouter(routes, { initialEntries: [path] })
+  // StrictMode like main.tsx, so double-invoked effects and updaters are caught here too.
   render(
-    <ThemeProvider>
-      <AuthProvider initial={authed ? { user: sampleUser, accessToken: 'test-token' } : undefined}>
-        <RouterProvider router={router} />
-      </AuthProvider>
-    </ThemeProvider>,
+    <StrictMode>
+      <ThemeProvider>
+        <AuthProvider initial={authed ? { user: sampleUser, accessToken: 'test-token' } : undefined}>
+          <RouterProvider router={router} />
+        </AuthProvider>
+      </ThemeProvider>
+    </StrictMode>,
   )
   return router
 }
 
-const LIVE = new Set(['/tasks', '/calendar', '/finance', '/documents', '/settings', '/activity'])
+const LIVE = new Set(['/tasks', '/calendar', '/finance', '/documents', '/settings', '/activity', '/assistant', '/memory'])
 
 beforeEach(() => {
   localStorage.clear()
@@ -234,6 +238,83 @@ describe('activity', () => {
   })
 })
 
+describe('assistant', () => {
+  it('streams a private answer with sources and an honest on-device label', async () => {
+    const user = userEvent.setup()
+    renderAt('/assistant')
+    await user.type(await screen.findByLabelText('Message NOVA'), 'When is my electricity bill due?{Enter}')
+    expect(await screen.findByText('15 January 2027')).toBeInTheDocument()
+    expect(screen.getAllByText('On this device').length).toBeGreaterThan(0)
+    expect(screen.getByText(/Nothing left your computer/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /tneb-bill\.pdf/ })).toBeInTheDocument()
+    expect(screen.getByText(/Private conversation: answered only on this device/)).toBeInTheDocument()
+    // Each turn is shown exactly once (no duplicate question or answer).
+    const thread = screen.getByRole('list', { name: 'Messages' })
+    expect(within(thread).getAllByText('When is my electricity bill due?')).toHaveLength(1)
+    expect(within(thread).getAllByText('15 January 2027')).toHaveLength(1)
+    // The new conversation appears in the list.
+    expect(await within(screen.getByRole('navigation', { name: 'Conversations' })).findByText('When is my electricity bill due?')).toBeInTheDocument()
+  })
+
+  it('labels a general answer as cloud AI with no personal data sent', async () => {
+    const user = userEvent.setup()
+    renderAt('/assistant')
+    await user.type(await screen.findByLabelText('Message NOVA'), 'Explain compound interest{Enter}')
+    expect(await screen.findByText('Cloud answer.')).toBeInTheDocument()
+    expect(screen.getByText(/no personal data was sent/)).toBeInTheDocument()
+    const sent = fake.state.calls.find((c) => c.path === '/assistant/messages')
+    expect(sent?.body).toMatchObject({ content: 'Explain compound interest', privateMode: false })
+  })
+
+  it('can keep a general conversation on the device, and keeps the draft when sending fails', async () => {
+    const user = userEvent.setup()
+    renderAt('/assistant')
+    await user.click(await screen.findByLabelText('Keep this conversation on this device'))
+    await user.type(screen.getByLabelText('Message NOVA'), 'Explain compound interest{Enter}')
+    expect(await screen.findByText('Local answer.')).toBeInTheDocument()
+    expect(fake.state.calls.find((c) => c.path === '/assistant/messages')?.body).toMatchObject({ privateMode: true })
+
+    fake.state.assistantError = "The on-device model isn't running."
+    await user.type(screen.getByLabelText('Message NOVA'), 'Another question{Enter}')
+    expect(await screen.findByText("The on-device model isn't running.")).toBeInTheDocument()
+  })
+})
+
+describe('memory', () => {
+  it('adds, edits and forgets memories', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderAt('/memory')
+    expect(await screen.findByText(/doesn’t remember anything yet/)).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Add something for NOVA to remember'), 'I prefer meetings after 11 am')
+    await user.selectOptions(screen.getByLabelText('Category'), 'PREFERENCE')
+    await user.click(screen.getByRole('button', { name: 'Remember' }))
+    expect(await screen.findByText('I prefer meetings after 11 am')).toBeInTheDocument()
+    expect(fake.state.memories[0].category).toBe('PREFERENCE')
+
+    await user.click(screen.getByRole('button', { name: 'Edit "I prefer meetings after 11 am"' }))
+    const box = screen.getByLabelText('Edit memory')
+    await user.clear(box)
+    await user.type(box, 'I prefer meetings after noon')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('I prefer meetings after noon')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Forget "I prefer meetings after noon"' }))
+    await waitFor(() => expect(screen.queryByText('I prefer meetings after noon')).not.toBeInTheDocument())
+    expect(fake.state.memories).toHaveLength(0)
+  })
+
+  it('lets the user keep all AI on this device from Settings', async () => {
+    const user = userEvent.setup()
+    renderAt('/settings')
+    const box = await screen.findByLabelText(/Keep all AI on this device/)
+    expect(box).not.toBeChecked()
+    await user.click(box)
+    await waitFor(() => expect(fake.state.localOnly).toBe(true))
+    expect(await screen.findAllByText('Off')).not.toHaveLength(0)
+  })
+})
+
 describe('interactions', () => {
   it('toggles dark theme and persists the choice', async () => {
     const user = userEvent.setup()
@@ -274,6 +355,8 @@ describe('accessibility', () => {
     ['/documents', true],
     ['/settings', true],
     ['/activity', true],
+    ['/assistant', true],
+    ['/memory', true],
     ['/help', true],
     ['/login', false],
   ] as const)('has no axe violations on %s', async (path, authed) => {

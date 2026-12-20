@@ -133,6 +133,42 @@ export const api = {
   },
 }
 
+/**
+ * POSTs JSON and reads a server-sent-event stream, calling onEvent for each event. EventSource can't send the
+ * Authorization header, so this uses fetch. Errors before the stream starts are thrown as ApiError.
+ */
+export async function postStream(path: string, body: unknown, onEvent: (name: string, data: unknown) => void, signal?: AbortSignal, retried = false): Promise<void> {
+  const headers: Record<string, string> = { Accept: 'text/event-stream', 'Content-Type': 'application/json' }
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`
+  const res = await fetch(`${BASE}${path}`, { method: 'POST', headers, body: JSON.stringify(body), signal, credentials: 'same-origin' })
+  if (res.status === 401 && !retried) {
+    if (await refreshOnce()) return postStream(path, body, onEvent, signal, true)
+    accessToken = null
+    onSessionExpired?.()
+  }
+  if (!res.ok) throw await parseError(res)
+  if (!res.body) throw new ApiError(500, 'No response', 'The server sent an empty response.')
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ''
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (value) buffer += value
+    let sep: number
+    while ((sep = buffer.search(/\r?\n\r?\n/)) >= 0) {
+      const block = buffer.slice(0, sep)
+      buffer = buffer.slice(buffer.slice(sep).match(/^\r?\n\r?\n/)![0].length + sep)
+      let name = 'message'
+      const data: string[] = []
+      for (const line of block.split(/\r?\n/)) {
+        if (line.startsWith('event:')) name = line.slice(6).trim()
+        else if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''))
+      }
+      if (data.length) onEvent(name, JSON.parse(data.join('\n')))
+    }
+    if (done) break
+  }
+}
+
 export function errorMessage(e: unknown): string {
   if (e instanceof ApiError) return e.message
   if (e instanceof TypeError) return "Can't reach NOVA's server. Check that the backend is running."

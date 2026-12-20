@@ -19,11 +19,11 @@ public final class AuthDtos {
 
     public record LoginRequest(@NotBlank @Email String email, @NotBlank @Size(max = 128) String password) {}
 
-    public record UpdateProfileRequest(@Size(min = 1, max = 80) String displayName, @Size(max = 64) String timezone) {}
+    public record UpdateProfileRequest(@Size(min = 1, max = 80) String displayName, @Size(max = 64) String timezone, Boolean aiLocalOnly) {}
 
-    public record UserResponse(UUID id, String email, String displayName, String timezone, String locale, Instant createdAt) {
+    public record UserResponse(UUID id, String email, String displayName, String timezone, String locale, boolean aiLocalOnly, Instant createdAt) {
         public static UserResponse from(User u) {
-            return new UserResponse(u.getId(), u.getEmail(), u.getDisplayName(), u.getTimezone(), u.getLocale(), u.getCreatedAt());
+            return new UserResponse(u.getId(), u.getEmail(), u.getDisplayName(), u.getTimezone(), u.getLocale(), u.isAiLocalOnly(), u.getCreatedAt());
         }
     }
 

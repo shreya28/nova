@@ -6,6 +6,8 @@ export interface User {
   displayName: string
   timezone: string
   locale: string
+  /** When true, NOVA never sends anything to cloud AI for this user. */
+  aiLocalOnly?: boolean
   createdAt: string
 }
 
@@ -155,4 +157,55 @@ export interface ActivityItem {
   aggregateType: 'task' | 'calendar_event' | 'transaction' | 'bill' | 'budget' | 'subscription' | 'document' | 'user'
   aggregateId: string | null
   occurredAt: string
+}
+
+export type DataClass = 'GENERAL' | 'PERSONAL'
+
+export interface AiSource {
+  documentId: string
+  filename: string
+  chunk: number
+  excerpt: string
+}
+
+export interface ChatMessageView {
+  id: string
+  role: 'USER' | 'ASSISTANT'
+  content: string
+  dataClass: DataClass | null
+  /** local, groq, gemini, openrouter, or nova (saved without a model). */
+  provider: string | null
+  model: string | null
+  sources: AiSource[]
+  createdAt: string
+}
+
+export interface ConversationView {
+  id: string
+  title: string
+  dataClass: DataClass
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ConversationThread {
+  conversation: ConversationView
+  messages: ChatMessageView[]
+}
+
+export interface AiStatus {
+  local: { reachable: boolean; chatModel: string; chatModelInstalled: boolean; embeddingModel: string; embeddingModelInstalled: boolean }
+  cloud: { id: string; name: string; model: string; configured: boolean }[]
+  localOnly: boolean
+}
+
+export type MemoryCategory = 'GENERAL' | 'PREFERENCE' | 'PERSON' | 'GOAL' | 'ROUTINE'
+
+export interface MemoryItem {
+  id: string
+  content: string
+  category: MemoryCategory
+  source: 'USER' | 'CHAT'
+  createdAt: string
+  updatedAt: string
 }

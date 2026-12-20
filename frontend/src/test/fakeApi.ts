@@ -2,7 +2,7 @@
  * In-memory stand-in for the NOVA API used by UI tests. Sample data only (fictional names and amounts).
  * It mirrors the real endpoints' shapes closely enough to exercise the pages; the backend has its own integration tests.
  */
-import type { ActivityItem, Bill, CalendarEvent, NovaDocument, Subscription, Task, Transaction, User } from '../lib/types'
+import type { ActivityItem, ChatMessageView, ConversationThread, MemoryItem, Bill, CalendarEvent, NovaDocument, Subscription, Task, Transaction, User } from '../lib/types'
 
 export const sampleUser: User = {
   id: '01000000-0000-7000-8000-000000000001',
@@ -22,6 +22,11 @@ interface State {
   subscriptions: Subscription[]
   documents: NovaDocument[]
   activity: ActivityItem[]
+  memories: MemoryItem[]
+  conversations: ConversationThread[]
+  localOnly: boolean
+  /** When set, the assistant stream ends with this error instead of an answer. */
+  assistantError: string | null
   calls: { method: string; path: string; body?: unknown }[]
 }
 
@@ -49,7 +54,7 @@ export function makeTask(partial: Partial<Task> = {}): Task {
 }
 
 export function createFakeApi(initial: Partial<State> = {}) {
-  const state: State = { signedIn: false, tasks: [], events: [], transactions: [], bills: [], subscriptions: [], documents: [], activity: [], calls: [], ...initial }
+  const state: State = { signedIn: false, tasks: [], events: [], transactions: [], bills: [], subscriptions: [], documents: [], activity: [], memories: [], conversations: [], localOnly: false, assistantError: null, calls: [], ...initial }
 
   const json = (status: number, body: unknown) =>
     new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': status >= 400 ? 'application/problem+json' : 'application/json' } })
@@ -82,7 +87,82 @@ export function createFakeApi(initial: Partial<State> = {}) {
     }
     if (!authed) return problem(401, 'Sign in to continue.')
 
-    if (path === '/me') return json(200, sampleUser)
+    if (path === '/me' && method === 'PATCH') {
+      if (typeof body.aiLocalOnly === 'boolean') state.localOnly = body.aiLocalOnly
+      return json(200, { ...sampleUser, ...body, aiLocalOnly: state.localOnly })
+    }
+    if (path === '/me') return json(200, { ...sampleUser, aiLocalOnly: state.localOnly })
+
+    // ---- assistant ----
+    if (path === '/assistant/status') {
+      return json(200, {
+        local: { reachable: true, chatModel: 'granite4.1:3b', chatModelInstalled: true, embeddingModel: 'nomic-embed-text:v1.5', embeddingModelInstalled: true },
+        cloud: [{ id: 'groq', name: 'Groq', model: 'openai/gpt-oss-20b', configured: true }, { id: 'gemini', name: 'Google Gemini', model: 'gemini-3.6-flash', configured: false }],
+        localOnly: state.localOnly,
+      })
+    }
+    if (path === '/assistant/conversations' && method === 'GET') {
+      const items = state.conversations.map((t) => t.conversation)
+      return json(200, { items, page: 0, size: 50, totalItems: items.length })
+    }
+    const conv = path.match(/^\/assistant\/conversations\/([^/]+)$/)
+    if (conv) {
+      const t = state.conversations.find((c) => c.conversation.id === conv[1])
+      if (!t) return problem(404, 'Conversation not found.')
+      if (method === 'DELETE') {
+        state.conversations = state.conversations.filter((c) => c !== t)
+        return json(204, null)
+      }
+      return json(200, t)
+    }
+    if (path === '/assistant/messages' && method === 'POST') {
+      if (!String(body.content ?? '').trim()) return problem(400, 'Type a message first.')
+      const now = new Date().toISOString()
+      let t = state.conversations.find((c) => c.conversation.id === body.conversationId)
+      const personal = body.privateMode || /\bmy\b|remember/i.test(body.content) || t?.conversation.dataClass === 'PERSONAL'
+      const dataClass = personal ? 'PERSONAL' : 'GENERAL'
+      if (!t) {
+        t = { conversation: { id: id(), title: String(body.content).slice(0, 60), dataClass, createdAt: now, updatedAt: now }, messages: [] }
+        state.conversations.unshift(t)
+      }
+      t.conversation.dataClass = dataClass
+      const user: ChatMessageView = { id: id(), role: 'USER', content: body.content, dataClass, provider: null, model: null, sources: [], createdAt: now }
+      t.messages.push(user)
+      const local = personal || state.localOnly
+      const sources = personal && /bill/i.test(body.content) ? [{ documentId: 'doc-1', filename: 'tneb-bill.pdf', chunk: 0, excerpt: 'Payment due date 15 January 2027.' }] : []
+      const text = personal ? (sources.length ? 'Your bill is due on **15 January 2027** [1].' : 'Local answer.') : 'Cloud answer.'
+      const reply: ChatMessageView = { id: id(), role: 'ASSISTANT', content: text, dataClass, provider: local ? 'local' : 'groq', model: local ? 'granite4.1:3b' : 'openai/gpt-oss-20b', sources, createdAt: now }
+      const ev = (name: string, data: unknown) => `event:${name}\ndata:${JSON.stringify(data)}\n\n`
+      let stream = ev('start', { conversationId: t.conversation.id, userMessage: user, dataClass, reason: personal ? 'refers to your own data' : 'general question' })
+      if (state.assistantError) stream += ev('error', { message: state.assistantError })
+      else {
+        for (const piece of text.match(/.{1,8}/g) ?? []) stream += ev('text', { t: piece })
+        stream += ev('done', reply)
+        t.messages.push(reply)
+      }
+      return new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } })
+    }
+
+    // ---- memory ----
+    if (path === '/memory' && method === 'GET') return json(200, state.memories)
+    if (path === '/memory' && method === 'POST') {
+      if (!String(body.content ?? '').trim()) return problem(400, "A memory can't be empty.")
+      const now = new Date().toISOString()
+      const m: MemoryItem = { id: id(), content: body.content, category: body.category ?? 'GENERAL', source: 'USER', createdAt: now, updatedAt: now }
+      state.memories.unshift(m)
+      return json(201, m)
+    }
+    const mem = path.match(/^\/memory\/([^/]+)$/)
+    if (mem) {
+      const m = state.memories.find((x) => x.id === mem[1])
+      if (!m) return problem(404, 'Memory not found.')
+      if (method === 'DELETE') {
+        state.memories = state.memories.filter((x) => x !== m)
+        return json(204, null)
+      }
+      Object.assign(m, body, { updatedAt: new Date().toISOString() })
+      return json(200, m)
+    }
 
     // ---- tasks ----
     if (path === '/tasks' && method === 'GET') {

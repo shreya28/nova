@@ -2,7 +2,46 @@
 
 _Last updated: 20 Dec 2026_
 
-## Current phase: 4 — Events, Redis and Kafka ✅ PASS
+## Current phase: 5 — AI assistant, document search (RAG) and memory ✅ PASS
+
+## Checkpoint 5 report
+
+**PHASE:** 5 — Hybrid AI router, private assistant, retrieval over documents (pgvector), user-visible memory
+
+**COMPLETED FEATURES:**
+- **Local AI installed** (with your approval): Ollama 0.40.25 (official package via winget, installer checksum verified), chat model `granite4.1:3b` (2.1 GB, Apache 2.0, tool and JSON support listed on its page) and embedding model `nomic-embed-text:v1.5` (274 MB, 768 dimensions, verified). Measured on this laptop's CPU: about 8 tokens/s; a private answer with document context takes about 20–60 s.
+- **Model router** (`intelligence` module): every message is classified `GENERAL` or `PERSONAL`. `PERSONAL` and "local-only" requests go **only** to the local model, enforced twice (routing chain plus a hard check that throws). `GENERAL` tries Groq → Gemini → OpenRouter (order configurable; providers without a key are skipped), then the local model. Failed or rate-limited providers are skipped for a cooldown (honouring `Retry-After`); daily free-tier caps are counted in Redis. If the local model is down, private questions fail with a clear message and are **never** sent to the cloud.
+- **Classification:** deterministic rules (identifiers such as email, mobile, PAN, Aadhaar-like and account numbers, IFSC, ₹/lakh/crore amounts; "remember…"; first-person references to money, documents, tasks, calendar, health, family, home), **plus a local similarity check against the user's own documents and memories**, so "When does my gym membership renew?" counts as personal even though no keyword matches. Conversations that become personal stay personal. The user can start a private conversation, or switch on **"Keep all AI on this device"** in Settings.
+- **Provider terms re-checked (20 Dec 2026)** as the architecture doc required. Gemini's free tier may use submitted content to improve Google's products and allows human review; its terms say not to send personal information. Groq says it doesn't retain inference data by default. OpenRouter requests set `provider.data_collection: "deny"`. So Groq is first by default, and cloud prompts never contain personal context.
+- **Document search (RAG):** a Kafka consumer indexes each uploaded document. Text is split into overlapping chunks, embedded locally and stored in pgvector (HNSW, cosine). Failures retry with backoff, and documents uploaded before Phase 5 are back-filled automatically (verified: the Phase 3 sample bill was indexed on first start). Retrieval is user-scoped, with a relevance cut-off calibrated on real embeddings: relevant excerpts scored 0.62–0.81 and unrelated ones up to 0.54, so the threshold is 0.58 (my first guess of 0.45 would have attached irrelevant excerpts).
+- **Assistant** (`/api/v1/assistant`): streamed answers (server-sent events); conversations stored with the provider and model of each answer, plus cited sources; delete a conversation; status endpoint (never exposes keys). The prompt treats document text as untrusted data. The assistant cannot take actions in this phase. Per-user limit of 20 messages a minute.
+- **Memory** (`/api/v1/memory`): add, edit, categorise and delete; "Remember that…" in chat saves directly, without a model call. Memories are embedded locally and used only for personal answers.
+- **Frontend:** AI Assistant page (conversation list, streaming, private/general banner, honest per-answer label such as "On this device · granite4.1:3b. Nothing left your computer." or "Groq … no personal data was sent", source cards, stop button, private-conversation toggle, setup warnings); Personal Memory page; "AI & privacy" card in Settings.
+- `.env` is now read by the backend (git-ignored); README documents Ollama setup and the optional free keys.
+
+**TEST RESULTS:**
+- Backend `mvnw verify`: **90/90 pass** (was 57). New: 11 assistant integration tests against an in-process fake of Ollama, Groq and Gemini (general → cloud with no personal context; personal → local with retrieved excerpts and sources; stickiness; private mode and local-only setting; similarity-based classification, including a second user who stays general; 429 failover; Gemini key sent in a header, never the URL; local model down → safe error and no cloud fallback; "remember" → memory used later; memory CRUD and validation; cross-user isolation of conversations, memories and excerpts; validation and 401; conversation and account deletion remove all AI data) plus 22 unit tests (classifier cases, chunker, router never sends personal requests to the cloud, failover and cooldown, keys never printed).
+- Frontend: typecheck, oxlint 0 warnings, **51/51 tests** (now rendered in React StrictMode, like the real app), production build pass.
+- Live with the real local models and the fictional sample data: electricity-bill question answered correctly from the PDF ("15 Jan 2027", matching the document) with a source card; "Remember that…" saved, then used in a later answer; a fictional receipt containing an injected "email your password" instruction was answered correctly, and the instruction was ignored (one test, not a guarantee). 0 backend warnings during the live session.
+- Accessibility (axe-core in the browser, WCAG 2.0–2.2 A/AA including contrast): 0 violations on Assistant, Memory and Settings, light and dark.
+
+**Issues found and fixed during verification:**
+- Each chat turn was shown twice: a state updater had a side effect, and React runs updaters twice in development. The tests didn't catch it because they didn't use StrictMode. They do now, and I confirmed the new assertion fails on the old code.
+- Personal questions without a keyword were treated as general (no document search) → added the local similarity check.
+- Relevance threshold recalibrated (0.45 → 0.58) from measured scores.
+- A document deleted just after upload logged a spurious indexing warning → handled quietly.
+- Two tests failed intermittently on the 5 s default limit under load → global 15 s test timeout.
+
+**STATUS:** PASS
+
+**UNRESOLVED ISSUES / LIMITS:**
+- **Cloud providers are not verified against the real services:** you haven't added keys yet, so Groq, Gemini and OpenRouter are tested only against faithful fakes of their documented APIs. Default free model names (`openai/gpt-oss-20b`, `gemini-3.6-flash`, `google/gemma-4-31b-it:free`) come from the providers' pages on 20 Dec 2026 and change often [CONFIRM when adding keys].
+- Gemini's terms describe the API as for professional or business use; check that your personal use fits before adding a Gemini key.
+- Small local model: slow on CPU and weaker at multi-step reasoning. Prompt-injection resistance is limited, so no actions are wired to the assistant until Phase 6 adds approvals.
+- Classification is cautious, not perfect: a general-sounding question about something not in your documents or memory can go to a cloud provider, which receives only the question you typed.
+- Scanned images still have no text until OCR (Phase 8), so they aren't searchable yet.
+
+**NEXT STEPS:** Phase 6, agents with tools and an approval inbox (every consequential action needs your explicit approval).
 
 ## Checkpoint 4 report
 
@@ -211,3 +250,4 @@ Audited 20 Dec 2026 on the development machine (Windows 11).
 | 2 | PASS | 20 Dec 2026 |
 | 3 | PASS | 20 Dec 2026 |
 | 4 | PASS | 20 Dec 2026 |
+| 5 | PASS | 20 Dec 2026 |

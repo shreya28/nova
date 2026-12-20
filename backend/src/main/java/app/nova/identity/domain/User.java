@@ -38,6 +38,10 @@ public class User {
     @Column(nullable = false)
     private Status status;
 
+    /** When true, NOVA never sends anything to a cloud AI provider for this user. */
+    @Column(name = "ai_local_only", nullable = false)
+    private boolean aiLocalOnly;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -61,11 +65,14 @@ public class User {
         this.updatedAt = now;
     }
 
-    public void updateProfile(String displayName, String timezone, Instant now) {
+    public void updateProfile(String displayName, String timezone, Boolean aiLocalOnly, Instant now) {
         if (displayName != null) this.displayName = displayName;
         if (timezone != null) this.timezone = timezone;
+        if (aiLocalOnly != null) this.aiLocalOnly = aiLocalOnly;
         this.updatedAt = now;
     }
+
+    public boolean isAiLocalOnly() { return aiLocalOnly; }
 
     public boolean isActive() {
         return status == Status.ACTIVE;

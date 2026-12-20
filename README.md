@@ -4,7 +4,7 @@
 
 NOVA is an agentic personal intelligence platform: tasks, calendar, finance, documents and routines, coordinated by specialised AI agents, ML models and event-driven data pipelines — with every consequential action gated by user approval.
 
-> Status: **Phase 4 complete (core modules plus event-driven backbone: transactional outbox → Kafka, Redis, activity history).** Nothing in this repository is production-ready yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for what is built and verified.
+> Status: **Phase 5 complete (core modules, event backbone, and a privacy-first AI assistant with document search and memory).** Nothing in this repository is production-ready yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for what is built and verified.
 
 ## Repository layout
 
@@ -48,6 +48,24 @@ cd backend
 ```
 
 API docs (dev only): http://localhost:8080/swagger-ui
+
+### Local AI (assistant)
+
+The assistant needs [Ollama](https://ollama.com) running on this computer (free, about 2 GB installer) plus two models (about 2.4 GB):
+
+```powershell
+winget install --id Ollama.Ollama -e
+```
+
+```powershell
+ollama pull granite4.1:3b
+```
+
+```powershell
+ollama pull nomic-embed-text:v1.5
+```
+
+Personal questions (documents, money, tasks, calendar, memory) are only ever answered by this local model. To let general questions use free cloud AI as well, put your own free keys in `.env` (`GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`); any provider without a key is skipped. On a laptop CPU a private answer takes roughly 20–60 seconds.
 
 Run instructions for the ML service are added when that phase lands.
 
