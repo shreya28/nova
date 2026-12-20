@@ -30,6 +30,7 @@ import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import app.nova.shared.events.EventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,9 +46,11 @@ public class FinanceService {
     private final CsvImporter csv;
     private final UserService users;
     private final Clock clock;
+    private final EventPublisher events;
 
     public FinanceService(TransactionRepository transactions, BudgetRepository budgets, SubscriptionRepository subscriptions,
-                          BillRepository bills, Categorizer categorizer, CsvImporter csv, UserService users, Clock clock) {
+                          BillRepository bills, Categorizer categorizer, CsvImporter csv, UserService users, Clock clock, EventPublisher events) {
+        this.events = events;
         this.transactions = transactions;
         this.budgets = budgets;
         this.subscriptions = subscriptions;
@@ -67,8 +70,10 @@ public class FinanceService {
     @Transactional
     public FinanceTransaction addTransaction(UUID userId, LocalDate on, long amountMinor, Direction direction, String category, String description) {
         String cat = category == null || category.isBlank() ? categorizer.suggest(description) : category.trim();
-        return transactions.save(new FinanceTransaction(Ids.newId(clock), userId, on, amountMinor, "INR", direction, cat,
+        FinanceTransaction saved = transactions.save(new FinanceTransaction(Ids.newId(clock), userId, on, amountMinor, "INR", direction, cat,
                 description.trim(), Source.MANUAL, null, clock.instant()));
+        events.publish(userId, "transaction", saved.getId(), "finance.transaction_created", Map.of("direction", direction.name()));
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -110,6 +115,10 @@ public class FinanceService {
             transactions.save(new FinanceTransaction(Ids.newId(clock), userId, row.date(), Math.abs(row.signedAmountMinor()), "INR", dir,
                     cat, row.description(), Source.CSV, fingerprint, clock.instant()));
             imported++;
+        }
+        if (imported > 0 || duplicates > 0) {
+            events.publish(userId, "transaction", null, "finance.transactions_imported",
+                    Map.of("imported", imported, "duplicates", duplicates, "errors", parsed.errors().size()));
         }
         return new ImportResult(imported, duplicates, parsed.errors());
     }
@@ -164,10 +173,12 @@ public class FinanceService {
     @Transactional
     public Budget setBudget(UUID userId, String category, long limitMinor) {
         String cat = category.trim();
-        return budgets.findByUserIdAndCategory(userId, cat).map(b -> {
+        Budget saved = budgets.findByUserIdAndCategory(userId, cat).map(b -> {
             b.setLimitMinor(limitMinor);
             return b;
         }).orElseGet(() -> budgets.save(new Budget(Ids.newId(clock), userId, cat, limitMinor, "INR", clock.instant())));
+        events.publish(userId, "budget", saved.getId(), "finance.budget_set");
+        return saved;
     }
 
     @Transactional
@@ -224,19 +235,25 @@ public class FinanceService {
         b.setAccountRefHash(refHash);
         b.setBillingPeriod(period);
         b.setSourceDocumentId(sourceDocumentId);
+        Bill saved;
         try {
-            return bills.saveAndFlush(b);
+            saved = bills.saveAndFlush(b);
         } catch (DataIntegrityViolationException e) {
             throw ApiException.conflict("This bill is already recorded.");
         }
+        events.publish(userId, "bill", saved.getId(), "finance.bill_created",
+                Map.of("dueOn", dueOn.toString(), "fromDocument", sourceDocumentId != null));
+        return saved;
     }
 
     /** Records that the user paid the bill themselves (NOVA does not pay bills). */
     @Transactional
     public Bill setBillPaid(UUID userId, UUID id, boolean paid) {
         Bill b = bills.findByIdAndUserId(id, userId).orElseThrow(() -> ApiException.notFound("Bill"));
+        boolean changed = paid != (b.getStatus() == Bill.Status.PAID);
         if (paid) b.markPaid(today(userId));
         else b.markDue();
+        if (changed) events.publish(userId, "bill", b.getId(), paid ? "finance.bill_paid" : "finance.bill_unpaid");
         return b;
     }
 

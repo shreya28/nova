@@ -26,7 +26,7 @@ function renderAt(path: string, { authed = true } = {}) {
   return router
 }
 
-const LIVE = new Set(['/tasks', '/calendar', '/finance', '/documents', '/settings'])
+const LIVE = new Set(['/tasks', '/calendar', '/finance', '/documents', '/settings', '/activity'])
 
 beforeEach(() => {
   localStorage.clear()
@@ -75,7 +75,7 @@ describe('authentication', () => {
     fake.state.signedIn = true
     renderAt('/', { authed: false })
     expect(await screen.findByRole('heading', { level: 1, name: /good (morning|afternoon|evening), aarav/i })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Account menu' }))
+    await user.click(screen.getByRole('button', { name: /account menu/i }))
     await user.click(await screen.findByRole('button', { name: 'Sign out' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in to NOVA' })).toBeInTheDocument()
   })
@@ -209,6 +209,31 @@ describe('documents', () => {
   })
 })
 
+describe('activity', () => {
+  it('groups entries by day, labels them in plain language and filters by module', async () => {
+    const user = userEvent.setup()
+    const now = new Date().toISOString()
+    fake.state.activity = [
+      { id: 'a1', type: 'task.completed', aggregateType: 'task', aggregateId: 't1', occurredAt: now },
+      { id: 'a2', type: 'finance.bill_paid', aggregateType: 'bill', aggregateId: 'b1', occurredAt: now },
+      { id: 'a3', type: 'finance.something_new', aggregateType: 'bill', aggregateId: 'b2', occurredAt: '2026-11-02T06:00:00Z' },
+    ]
+    renderAt('/activity')
+    expect(await screen.findByText('Completed a task')).toBeInTheDocument()
+    expect(screen.getByText('Marked a bill as paid')).toBeInTheDocument()
+    expect(screen.getByText('Something new')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Filter activity'), 'task')
+    await waitFor(() => expect(screen.queryByText('Marked a bill as paid')).not.toBeInTheDocument())
+    expect(screen.getByText('Completed a task')).toBeInTheDocument()
+  })
+
+  it('shows an empty state when nothing has happened yet', async () => {
+    renderAt('/activity')
+    expect(await screen.findByText('No activity yet')).toBeInTheDocument()
+  })
+})
+
 describe('interactions', () => {
   it('toggles dark theme and persists the choice', async () => {
     const user = userEvent.setup()
@@ -248,6 +273,7 @@ describe('accessibility', () => {
     ['/finance', true],
     ['/documents', true],
     ['/settings', true],
+    ['/activity', true],
     ['/help', true],
     ['/login', false],
   ] as const)('has no axe violations on %s', async (path, authed) => {
@@ -256,7 +282,7 @@ describe('accessibility', () => {
     await screen.findByRole('heading', { level: 1 })
     await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull())
     // color-contrast needs real layout; it is checked in the browser pass instead.
-    const result = await axe.run(document.body, { rules: { 'color-contrast': { enabled: false } } })
+    const result = await axe.run(document.body, { rules: { 'color-contrast': { enabled: false }, 'label-content-name-mismatch': { enabled: true } } })
     expect(result.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`)).toEqual([])
   })
 })

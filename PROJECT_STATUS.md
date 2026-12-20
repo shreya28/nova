@@ -2,7 +2,38 @@
 
 _Last updated: 20 Dec 2026_
 
-## Current phase: 3 — Core modules ✅ PASS
+## Current phase: 4 — Events, Redis and Kafka ✅ PASS
+
+## Checkpoint 4 report
+
+**PHASE:** 4 — Event-driven foundation (transactional outbox → Kafka), Redis, activity history
+
+**COMPLETED FEATURES:**
+- **Infrastructure** (`compose.yaml`, started automatically by `mvnw spring-boot:run`): Redis 7.4 on `127.0.0.1:6392` (no persistence, 128 MB cap), Apache Kafka 4.3.1 single-node KRaft (no ZooKeeper) on `127.0.0.1:9094`; other containers reach Kafka at `kafka:19092`. Both bound to localhost only.
+- **Transactional outbox** (`V3__events_and_activity.sql`): every module records its domain events in the same database transaction as the change (`EventPublisher`, `Propagation.MANDATORY`, so an event can't exist without its change, or vice versa). A relay publishes them to topic `nova.events.v1` (3 partitions, keyed by user so each user's events stay in order) with idempotent, `acks=all` producers. Several app instances can run the relay safely (`FOR UPDATE SKIP LOCKED`). When Kafka is down, requests still succeed, events wait in the outbox, and the relay backs off (2 s → 60 s) and catches up automatically. Published rows are purged after 7 days. Dead-letter topic `nova.events.v1.DLT` for messages a consumer can't process.
+- **Events emitted**: `user.registered`, `user.account_deleted`, `task.created|completed|reopened|deleted`, `calendar.event_created|event_deleted`, `finance.transaction_created|transactions_imported|bill_created|bill_paid|bill_unpaid|budget_set`, `document.uploaded|deleted`. **Payloads carry IDs, enums, counts and dates only**: no titles, descriptions, filenames, amounts or emails (verified on the real wire message).
+- **Activity History** (first consumer): a Kafka consumer projects events into `activity_entry`; idempotent on event id (redelivery is harmless) and skips events for deleted accounts. `GET /api/v1/activity` (user-scoped, filter by module). The Activity History page is live: grouped by day, plain-language labels, filter, timezone-aware.
+- **Redis login limiter**: sliding window shared across instances and restarts; keys hold a SHA-256 of the email (never the address) and expire with the window. If Redis is unreachable it falls back to an in-memory window, and a circuit breaker skips Redis for 30 s so sign-ins don't each wait for a timeout.
+
+**TEST RESULTS:**
+- Backend `mvnw verify`: **57/57 pass** (Testcontainers now run real Postgres, Redis and Kafka). New: event flow end to end through Kafka into the activity feed; payloads free of personal content; feed isolation between users (+401 anonymous, 400 bad filter); failed requests produce no events; publishing outside a transaction is rejected; redelivery recorded once; deleted-account events outlive the account; Redis keys hashed and expiring; relay failure/backoff/ordering (unit); limiter fallback + circuit breaker (unit).
+- Frontend: typecheck, oxlint 0 warnings, **44/44 tests**, production build pass.
+- Live, against the real Docker Compose stack: all services healthy, consumer assigned all 3 partitions, 0 warnings at startup; task created → visible in the activity feed within 3 s; raw Kafka message inspected (headers, user key, no personal content). **Kafka outage**: request still 201, event held (2 attempts, backoff 2 s → 4 s), delivered automatically after restart. **Redis outage**: sign-in keeps working via the fallback; first request 1.7 s, then about 0.15 s.
+- Accessibility (axe-core in the browser, WCAG 2.0/2.1/2.2 A and AA incl. contrast): **0 violations** on all 7 live pages in light and dark.
+
+**Issues found and fixed during verification:**
+- Spring Boot skipped `docker compose up` when Postgres was already running, so Redis and Kafka never started → `spring.docker.compose.start.skip: never` (`compose up` is idempotent).
+- Each sign-in took 5–7 s while Redis was down → circuit breaker.
+- Account button failed WCAG 2.5.3 Label in Name (shows "DT", was named "Account menu"); this is a correction to Checkpoint 3, where I had called it informational. Now named "DT, account menu", and the rule is enabled in the automated tests.
+
+**STATUS:** PASS
+
+**UNRESOLVED ISSUES:**
+- Single Kafka broker, replication factor 1: fine for a personal deployment; not highly available.
+- Kafka and Redis have no authentication; they listen on localhost only. Add SASL/ACLs and a Redis password before exposing either beyond this machine (Phase 10).
+- Activity entries are kept indefinitely (deleted with the account).
+
+**NEXT STEPS:** Phase 5 — AI router (Gemini → Groq → OpenRouter for non-personal requests; local Ollama for documents, finance and memory), RAG over documents with pgvector, assistant and memory. Needs your OK to download Ollama and a model, and your own free API keys in `.env`.
 
 ## Checkpoint 3 report
 
@@ -21,7 +52,7 @@ _Last updated: 20 Dec 2026_
 - Backend `mvnw verify`: **48/48 pass** — architecture 4, auth 13, identity unit 5, tasks 6, module unit 7, calendar 3, finance 4, documents 4, isolation 2 (cross-user 404 on every resource type, 401 when anonymous).
 - Frontend: typecheck pass, oxlint 0 warnings, **41/41 tests** pass (fake API; includes axe accessibility checks on 8 routes), production build pass (main bundle 130 kB gzip; charts lazy-loaded).
 - Live end-to-end in the browser against the real backend + Postgres, with a generated local test account and fictional sample data: register; sign-in; session survives page reload and backend restart; natural-language tasks; overlapping events → conflict banner and correct free time; CSV import of 7 rows (all categorised correctly), re-import skipped all 7; charts and totals correct; bill added and marked paid; PDF upload → text extracted, classified as Bill, full-text search with highlights, preview; profile update.
-- Accessibility (axe-core in the real browser, incl. colour contrast): 0 WCAG violations in light and dark on all live pages. One informational finding from an experimental axe rule (avatar initials vs. "Account menu" label).
+- Accessibility (axe-core in the real browser, incl. colour contrast): 0 WCAG violations in light and dark on all live pages. One finding from axe's Label-in-Name rule (avatar initials vs. "Account menu"), first reported here as informational; it is a WCAG 2.5.3 failure and was fixed in Phase 4.
 
 **Issues found and fixed during verification:**
 - React StrictMode restored the session twice at once, which presented the same refresh token twice and triggered reuse detection (logging the user out). Fixed in the client (restore goes through the shared single-flight refresh) **and** on the server: a replay within 10 s of rotation, while its replacement is still unused-and-valid, gets a sibling token instead of revoking the family. Older replays still revoke everything (tested both ways).
@@ -179,3 +210,4 @@ Audited 20 Dec 2026 on the development machine (Windows 11).
 | 1 | PASS | 20 Dec 2026 |
 | 2 | PASS | 20 Dec 2026 |
 | 3 | PASS | 20 Dec 2026 |
+| 4 | PASS | 20 Dec 2026 |

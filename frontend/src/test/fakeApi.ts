@@ -2,7 +2,7 @@
  * In-memory stand-in for the NOVA API used by UI tests. Sample data only (fictional names and amounts).
  * It mirrors the real endpoints' shapes closely enough to exercise the pages; the backend has its own integration tests.
  */
-import type { Bill, CalendarEvent, NovaDocument, Subscription, Task, Transaction, User } from '../lib/types'
+import type { ActivityItem, Bill, CalendarEvent, NovaDocument, Subscription, Task, Transaction, User } from '../lib/types'
 
 export const sampleUser: User = {
   id: '01000000-0000-7000-8000-000000000001',
@@ -21,6 +21,7 @@ interface State {
   bills: Bill[]
   subscriptions: Subscription[]
   documents: NovaDocument[]
+  activity: ActivityItem[]
   calls: { method: string; path: string; body?: unknown }[]
 }
 
@@ -48,7 +49,7 @@ export function makeTask(partial: Partial<Task> = {}): Task {
 }
 
 export function createFakeApi(initial: Partial<State> = {}) {
-  const state: State = { signedIn: false, tasks: [], events: [], transactions: [], bills: [], subscriptions: [], documents: [], calls: [], ...initial }
+  const state: State = { signedIn: false, tasks: [], events: [], transactions: [], bills: [], subscriptions: [], documents: [], activity: [], calls: [], ...initial }
 
   const json = (status: number, body: unknown) =>
     new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': status >= 400 ? 'application/problem+json' : 'application/json' } })
@@ -153,6 +154,13 @@ export function createFakeApi(initial: Partial<State> = {}) {
     }
     if (path === '/finance/subscriptions') return json(200, state.subscriptions)
     if (path === '/finance/budgets') return json(200, [])
+
+    // ---- activity ----
+    if (path === '/activity') {
+      const agg = url.searchParams.get('aggregateType')
+      const items = state.activity.filter((a) => !agg || a.aggregateType === agg)
+      return json(200, { items, page: 0, size: 50, totalItems: items.length })
+    }
 
     // ---- documents ----
     if (path === '/documents' && method === 'GET') return json(200, { items: state.documents, page: 0, size: 200, totalItems: state.documents.length })

@@ -2,6 +2,7 @@ import { Bell, CalendarPlus, FilePlus2, LogOut, Menu, Moon, Plus, Search, Settin
 import { Link, useNavigate } from 'react-router'
 import { useAuth, useSession } from '../../app/session'
 import { useTheme } from '../../theme/ThemeProvider'
+import { initialsOf } from '../../lib/format'
 import { Avatar, Button, IconButton, Kbd } from '../ui/primitives'
 import { Popover } from './Popover'
 
@@ -94,7 +95,7 @@ export function TopBar({ onOpenSearch, onOpenMobileNav }: { onOpenSearch: () => 
 
         <Popover
           trigger={({ open, toggle: t, id }) => (
-            <button type="button" onClick={t} aria-expanded={open} aria-controls={id} aria-label="Account menu" className="ml-1 rounded-full">
+            <button type="button" onClick={t} aria-expanded={open} aria-controls={id} aria-label={`${initialsOf(user.displayName)}, account menu`} className="ml-1 rounded-full">
               <Avatar name={user.displayName} />
             </button>
           )}

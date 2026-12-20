@@ -16,6 +16,9 @@ spring:
     compose:
       file: ../compose.yaml
       lifecycle-management: start-only
+      # Always run `docker compose up` (idempotent), so services added later start even if Postgres is already up.
+      start:
+        skip: never
   servlet:
     multipart:
       max-file-size: 15MB
@@ -23,6 +26,28 @@ spring:
   threads:
     virtual:
       enabled: true
+  # In dev and tests these are overridden by Docker Compose / Testcontainers service connections.
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6392}
+      timeout: 2s
+      connect-timeout: 2s
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9094}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        # Fail fast when the broker is down: the outbox keeps the event and the relay retries later.
+        max.block.ms: 5000
+        request.timeout.ms: 10000
+        delivery.timeout.ms: 15000
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    admin:
+      fail-fast: false
 
 server:
   error:
@@ -30,6 +55,11 @@ server:
   shutdown: graceful
 
 nova:
+  events:
+    topic: nova.events.v1
+    partitions: 3
+    relay-batch-size: 100
+    published-retention: 7d
   storage:
     # Uploaded files live on local disk, outside the database and outside git.
     documents-dir: ${NOVA_DOCUMENTS_DIR:./data/documents}

@@ -148,3 +148,11 @@ export interface NovaDocument {
   createdAt: string
   updatedAt: string
 }
+
+export interface ActivityItem {
+  id: string
+  type: string
+  aggregateType: 'task' | 'calendar_event' | 'transaction' | 'bill' | 'budget' | 'subscription' | 'document' | 'user'
+  aggregateId: string | null
+  occurredAt: string
+}

@@ -22,6 +22,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import app.nova.shared.events.EventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -38,8 +39,10 @@ public class DocumentService {
     private final DocumentStorage storage;
     private final DocumentAnalyzer analyzer;
     private final Clock clock;
+    private final EventPublisher events;
 
-    public DocumentService(DocumentRepository documents, DocumentStorage storage, DocumentAnalyzer analyzer, Clock clock) {
+    public DocumentService(DocumentRepository documents, DocumentStorage storage, DocumentAnalyzer analyzer, Clock clock, EventPublisher events) {
+        this.events = events;
         this.documents = documents;
         this.storage = storage;
         this.analyzer = analyzer;
@@ -82,7 +85,10 @@ public class DocumentService {
             var c = analyzer.classify(filename, null);
             doc.processed(null, c.type(), c.confidence(), Document.Status.FAILED, clock.instant());
         }
-        return new UploadResult(documents.save(doc), false);
+        Document saved = documents.save(doc);
+        events.publish(userId, "document", saved.getId(), "document.uploaded",
+                java.util.Map.of("documentType", String.valueOf(saved.getDocumentType()), "status", saved.getStatus().name(), "mimeType", saved.getMimeType()));
+        return new UploadResult(saved, false);
     }
 
     @Transactional(readOnly = true)
@@ -130,6 +136,7 @@ public class DocumentService {
     public void delete(UUID userId, UUID id) {
         Document d = get(userId, id);
         documents.delete(d);
+        events.publish(userId, "document", id, "document.deleted");
         String key = d.getStorageKey();
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override

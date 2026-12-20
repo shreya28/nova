@@ -22,7 +22,7 @@ class ArchitectureTest {
     void sharedDoesNotDependOnFeatureModules() {
         noClasses().that().resideInAPackage("app.nova.shared..")
                 .should().dependOnClassesThat().resideInAnyPackage(
-                        "app.nova.identity..", "app.nova.tasks..", "app.nova.calendar..", "app.nova.finance..", "app.nova.documents..",
+                        "app.nova.identity..", "app.nova.activity..", "app.nova.tasks..", "app.nova.calendar..", "app.nova.finance..", "app.nova.documents..",
                         "app.nova.intelligence..", "app.nova.agents..", "app.nova.automations..", "app.nova.memory..", "app.nova.insights..")
                 .check(classes);
     }
@@ -44,7 +44,7 @@ class ArchitectureTest {
 
     @Test
     void modulesDoNotReachIntoOtherModulesInfrastructure() {
-        for (String module : new String[] {"identity", "tasks", "calendar", "finance", "documents"}) {
+        for (String module : new String[] {"identity", "activity", "tasks", "calendar", "finance", "documents"}) {
             noClasses().that().resideOutsideOfPackage("app.nova." + module + "..")
                     .should().dependOnClassesThat().resideInAPackage("app.nova." + module + ".infrastructure..")
                     .allowEmptyShould(true)

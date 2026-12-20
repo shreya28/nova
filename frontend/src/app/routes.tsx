@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { RouteObject } from 'react-router'
 import { AppShell } from '../components/layout/AppShell'
+import { ActivityPage } from '../features/activity/ActivityPage'
 import { AuthPage } from '../features/auth/AuthPage'
 import { CalendarPage } from '../features/calendar/CalendarPage'
 import { DocumentsPage } from '../features/documents/DocumentsPage'
@@ -19,6 +20,7 @@ const livePages: Record<string, ReactNode> = {
   '/finance': <FinancePage />,
   '/documents': <DocumentsPage />,
   '/settings': <SettingsPage />,
+  '/activity': <ActivityPage />,
 }
 
 export const routes: RouteObject[] = [

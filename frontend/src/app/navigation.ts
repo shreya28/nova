@@ -55,7 +55,7 @@ export const navSections: NavSection[] = [
     title: 'Automation',
     items: [
       { label: 'Automations', path: '/automations', icon: Workflow, description: 'Trigger-based workflows with approvals.', phase: 9 },
-      { label: 'Activity History', path: '/activity', icon: Activity, description: 'Every agent action, automation and pipeline step.', phase: 4 },
+      { label: 'Activity History', path: '/activity', icon: Activity, description: 'A record of what changed in your workspace, and when.', phase: 4 },
     ],
   },
 ]

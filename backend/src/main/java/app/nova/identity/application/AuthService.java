@@ -16,6 +16,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import app.nova.shared.events.EventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,11 +33,13 @@ public class AuthService {
     private final LoginAttemptLimiter limiter;
     private final SecurityProperties props;
     private final Clock clock;
+    private final EventPublisher events;
     /** Hash of a random password, compared against when the email is unknown, so timing doesn't reveal which emails exist. */
     private final String dummyHash;
 
     public AuthService(UserRepository users, RefreshTokenRepository refreshTokens, PasswordEncoder passwordEncoder,
-                       TokenService tokens, LoginAttemptLimiter limiter, SecurityProperties props, Clock clock) {
+                       TokenService tokens, LoginAttemptLimiter limiter, SecurityProperties props, Clock clock, EventPublisher events) {
+        this.events = events;
         this.users = users;
         this.refreshTokens = refreshTokens;
         this.passwordEncoder = passwordEncoder;
@@ -56,6 +59,7 @@ public class AuthService {
         Instant now = clock.instant();
         User user = new User(Ids.newId(clock), normalised, passwordEncoder.encode(password), displayName.trim(), validZone(timezone), now);
         users.save(user);
+        events.publish(user.getId(), "user", user.getId(), "user.registered");
         log.info("User registered id={}", user.getId());
         return startSession(user, UUID.randomUUID(), now);
     }

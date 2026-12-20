@@ -1,4 +1,5 @@
 import clsx from 'clsx'
+import { initialsOf } from '../../lib/format'
 import { AlertTriangle, type LucideIcon } from 'lucide-react'
 import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
 
@@ -112,12 +113,7 @@ export function Progress({ value, tone = 'accent', label }: { value: number; ton
 
 /* ---------- Avatar ---------- */
 export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' }) {
-  const initials = name
-    .split(' ')
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase()
+  const initials = initialsOf(name)
   return (
     <span aria-hidden className={clsx('inline-flex shrink-0 items-center justify-center rounded-full bg-accent-soft font-semibold text-accent', size === 'sm' ? 'size-6 text-2xs' : 'size-8 text-xs')}>
       {initials}

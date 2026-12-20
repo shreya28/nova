@@ -64,6 +64,26 @@ class UnitTests {
     }
 
     @Test
+    void limiterFallsBackToMemoryAndStopsCallingRedisDuringAnOutage() {
+        MutableClock clock = new MutableClock(Instant.parse("2026-12-20T10:00:00Z"));
+        var redis = org.mockito.Mockito.mock(org.springframework.data.redis.core.StringRedisTemplate.class);
+        org.mockito.Mockito.when(redis.opsForZSet()).thenThrow(new org.springframework.data.redis.RedisConnectionFailureException("down"));
+        org.mockito.Mockito.when(redis.execute(org.mockito.ArgumentMatchers.<org.springframework.data.redis.core.script.RedisScript<Long>>any(),
+                org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.<Object[]>any()))
+                .thenThrow(new org.springframework.data.redis.RedisConnectionFailureException("down"));
+        LoginAttemptLimiter limiter = new LoginAttemptLimiter(props(), clock, redis);
+
+        assertThat(limiter.isBlocked("c@example.com")).isFalse();            // first call hits Redis, fails, opens the breaker
+        for (int i = 0; i < 3; i++) limiter.recordFailure("c@example.com");  // counted in memory
+        assertThat(limiter.isBlocked("c@example.com")).isTrue();             // limit still enforced during the outage
+        org.mockito.Mockito.verify(redis, org.mockito.Mockito.times(1)).opsForZSet();
+
+        clock.advance(Duration.ofSeconds(31));                                // breaker half-opens: Redis is tried again
+        limiter.isBlocked("c@example.com");
+        org.mockito.Mockito.verify(redis, org.mockito.Mockito.times(2)).opsForZSet();
+    }
+
+    @Test
     void limiterResetClearsFailures() {
         LoginAttemptLimiter limiter = new LoginAttemptLimiter(props(), Clock.systemUTC());
         limiter.recordFailure("b@example.com");

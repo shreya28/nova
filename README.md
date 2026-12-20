@@ -4,7 +4,7 @@
 
 NOVA is an agentic personal intelligence platform: tasks, calendar, finance, documents and routines, coordinated by specialised AI agents, ML models and event-driven data pipelines — with every consequential action gated by user approval.
 
-> Status: **Phase 3 complete (sign-in, tasks, calendar, finance and documents working end to end).** Nothing in this repository is production-ready yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for what is built and verified.
+> Status: **Phase 4 complete (core modules plus event-driven backbone: transactional outbox → Kafka, Redis, activity history).** Nothing in this repository is production-ready yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for what is built and verified.
 
 ## Repository layout
 
@@ -43,8 +43,8 @@ Needs Docker Desktop running and JDK 25. `JAVA_HOME` must point at the JDK folde
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Java\jdk-25.0.2"
 cd backend
-.\mvnw spring-boot:run     # starts Postgres (port 5442) via Docker, applies migrations, serves http://localhost:8080
-.\mvnw verify              # unit, integration (Testcontainers) and architecture tests
+.\mvnw spring-boot:run     # starts Postgres (5442), Redis (6392) and Kafka (9094) via Docker, applies migrations, serves http://localhost:8080
+.\mvnw verify              # unit, integration (Testcontainers: Postgres, Redis, Kafka) and architecture tests
 ```
 
 API docs (dev only): http://localhost:8080/swagger-ui

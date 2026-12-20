@@ -21,6 +21,7 @@ import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import app.nova.shared.events.EventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,8 +33,10 @@ public class TaskService {
     private final TaskDependencyRepository dependencies;
     private final UserService users;
     private final Clock clock;
+    private final EventPublisher events;
 
-    public TaskService(TaskRepository tasks, TaskDependencyRepository dependencies, UserService users, Clock clock) {
+    public TaskService(TaskRepository tasks, TaskDependencyRepository dependencies, UserService users, Clock clock, EventPublisher events) {
+        this.events = events;
         this.tasks = tasks;
         this.dependencies = dependencies;
         this.users = users;
@@ -56,7 +59,11 @@ public class TaskService {
             t.setParentTaskId(parent.getId());
         }
         apply(t, f, now);
-        return tasks.save(t);
+        Task saved = tasks.save(t);
+        events.publish(userId, "task", saved.getId(), "task.created",
+                java.util.Map.of("priority", saved.getPriority(), "hasDueDate", saved.getDueAt() != null, "recurring", saved.getRecurrenceRule() != null,
+                        "subtask", saved.getParentTaskId() != null));
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -128,12 +135,14 @@ public class TaskService {
             next.setDueAt(Recurrence.next(t.getRecurrenceRule(), t.getDueAt(), users.zoneOf(userId)));
             tasks.save(next);
         }
+        events.publish(userId, "task", t.getId(), "task.completed", java.util.Map.of("recurring", t.getRecurrenceRule() != null));
         return t;
     }
 
     @Transactional
     public Task reopen(UUID userId, UUID id) {
         Task t = get(userId, id);
+        if (t.getStatus() == Task.Status.DONE) events.publish(userId, "task", t.getId(), "task.reopened");
         t.setStatus(Task.Status.TODO, clock.instant());
         return t;
     }
@@ -141,6 +150,7 @@ public class TaskService {
     @Transactional
     public void delete(UUID userId, UUID id) {
         tasks.delete(get(userId, id));
+        events.publish(userId, "task", id, "task.deleted");
     }
 
     @Transactional

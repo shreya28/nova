@@ -10,6 +10,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
+import app.nova.shared.events.EventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,13 +22,15 @@ public class UserService {
     private final UserRepository users;
     private final RefreshTokenRepository refreshTokens;
     private final Clock clock;
-    private final ApplicationEventPublisher events;
+    private final ApplicationEventPublisher springEvents;
+    private final EventPublisher domainEvents;
 
-    public UserService(UserRepository users, RefreshTokenRepository refreshTokens, Clock clock, ApplicationEventPublisher events) {
+    public UserService(UserRepository users, RefreshTokenRepository refreshTokens, Clock clock, ApplicationEventPublisher springEvents, EventPublisher domainEvents) {
+        this.domainEvents = domainEvents;
         this.users = users;
         this.refreshTokens = refreshTokens;
         this.clock = clock;
-        this.events = events;
+        this.springEvents = springEvents;
     }
 
     @Transactional(readOnly = true)
@@ -56,7 +59,9 @@ public class UserService {
     public void deleteAccount(UUID userId) {
         refreshTokens.revokeAllForUser(userId, clock.instant());
         users.deleteById(userId);
-        events.publishEvent(new AccountDeleted(userId));
+        springEvents.publishEvent(new AccountDeleted(userId));
+        // For downstream consumers that keep derived data (ML features, caches): they must erase this user's data.
+        domainEvents.publish(userId, "user", userId, "user.account_deleted");
         log.info("User deleted id={}", userId);
     }
 }

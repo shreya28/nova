@@ -14,6 +14,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import app.nova.shared.events.EventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,12 +23,14 @@ public class CalendarService {
 
     static final Duration MAX_RANGE = Duration.ofDays(92);
 
-    private final CalendarEventRepository events;
+    private final CalendarEventRepository calendarEvents;
     private final UserService users;
     private final Clock clock;
+    private final EventPublisher events;
 
-    public CalendarService(CalendarEventRepository events, UserService users, Clock clock) {
+    public CalendarService(CalendarEventRepository calendarEvents, UserService users, Clock clock, EventPublisher events) {
         this.events = events;
+        this.calendarEvents = calendarEvents;
         this.users = users;
         this.clock = clock;
     }
@@ -48,18 +51,20 @@ public class CalendarService {
         e.setDescription(blankToNull(f.description()));
         e.setLocation(blankToNull(f.location()));
         e.setAllDay(Boolean.TRUE.equals(f.allDay()));
-        return events.save(e);
+        CalendarEvent saved = calendarEvents.save(e);
+        events.publish(userId, "calendar_event", saved.getId(), "calendar.event_created", java.util.Map.of("allDay", saved.isAllDay()));
+        return saved;
     }
 
     @Transactional(readOnly = true)
     public CalendarEvent get(UUID userId, UUID id) {
-        return events.findByIdAndUserId(id, userId).orElseThrow(() -> ApiException.notFound("Event"));
+        return calendarEvents.findByIdAndUserId(id, userId).orElseThrow(() -> ApiException.notFound("Event"));
     }
 
     @Transactional(readOnly = true)
     public List<CalendarEvent> range(UUID userId, Instant from, Instant to) {
         checkRange(from, to);
-        return events.findOverlapping(userId, from, to);
+        return calendarEvents.findOverlapping(userId, from, to);
     }
 
     @Transactional
@@ -76,12 +81,13 @@ public class CalendarService {
             e.reschedule(s, en);
         }
         e.touch(clock.instant());
-        return events.saveAndFlush(e);
+        return calendarEvents.saveAndFlush(e);
     }
 
     @Transactional
     public void delete(UUID userId, UUID id) {
-        events.delete(get(userId, id));
+        calendarEvents.delete(get(userId, id));
+        events.publish(userId, "calendar_event", id, "calendar.event_deleted");
     }
 
     /** Pairs of overlapping (non all-day) events in the range. */
