@@ -30,7 +30,7 @@ function renderAt(path: string, { authed = true } = {}) {
   return router
 }
 
-const LIVE = new Set(['/tasks', '/calendar', '/finance', '/documents', '/settings', '/activity', '/assistant', '/memory'])
+const LIVE = new Set(['/tasks', '/calendar', '/finance', '/documents', '/settings', '/activity', '/assistant', '/memory', '/agents'])
 
 beforeEach(() => {
   localStorage.clear()
@@ -315,6 +315,48 @@ describe('memory', () => {
   })
 })
 
+describe('agents', () => {
+  it('streams a read-only run with its steps and summary', async () => {
+    const user = userEvent.setup()
+    renderAt('/agents')
+    expect(await screen.findByText('Nothing is waiting. Changes the agents propose appear here until you approve or reject them.')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('What should the agents do?'), 'What do I have on tomorrow?{Enter}')
+    const steps = await screen.findByRole('list', { name: 'Steps' })
+    expect(within(steps).getByText('calendar.list')).toBeInTheDocument()
+    expect(within(steps).getByText('Reads')).toBeInTheDocument()
+    expect(within(steps).getByText(/Project review/)).toBeInTheDocument()
+    expect(await screen.findByText('Project review', { selector: 'strong' })).toBeInTheDocument()
+    expect(fake.state.calls.some((c) => c.method === 'POST' && c.path === '/agents/runs')).toBe(true)
+  })
+
+  it('shows a proposed change as waiting and only makes it after approval', async () => {
+    const user = userEvent.setup()
+    renderAt('/agents')
+    await user.click(await screen.findByRole('button', { name: 'Add a task to renew my passport by 15 January' }))
+    const steps = await screen.findByRole('list', { name: 'Steps' })
+    expect(within(steps).getByText('Change: needs approval')).toBeInTheDocument()
+    expect(fake.state.tasks).toHaveLength(0)
+    // The same request shows in the live run and in the inbox; approving either updates both.
+    const approveButtons = await screen.findAllByRole('button', { name: 'Approve: Add task “Renew passport”, due Fri 15 Jan 2027 18:00' })
+    expect(approveButtons.length).toBeGreaterThanOrEqual(1)
+    await user.click(approveButtons[0])
+    expect(await screen.findByText('Approved and done')).toBeInTheDocument()
+    expect(fake.state.tasks.map((t) => t.title)).toEqual(['Renew passport'])
+    await waitFor(() => expect(screen.queryAllByRole('button', { name: /^Approve:/ })).toHaveLength(0))
+  })
+
+  it('lists agents honestly and lets the user switch one off', async () => {
+    const user = userEvent.setup()
+    renderAt('/agents')
+    expect(await screen.findAllByText(/In development · Phase/)).toHaveLength(3)
+    expect(screen.getByLabelText('Always on (coordinates the others)')).toBeDisabled()
+    const schedule = screen.getByLabelText('Use the Schedule agent')
+    expect(schedule).toBeChecked()
+    await user.click(schedule)
+    await waitFor(() => expect(fake.state.agents.find((a) => a.key === 'schedule')?.enabled).toBe(false))
+  })
+})
+
 describe('interactions', () => {
   it('toggles dark theme and persists the choice', async () => {
     const user = userEvent.setup()
@@ -357,6 +399,7 @@ describe('accessibility', () => {
     ['/activity', true],
     ['/assistant', true],
     ['/memory', true],
+    ['/agents', true],
     ['/help', true],
     ['/login', false],
   ] as const)('has no axe violations on %s', async (path, authed) => {

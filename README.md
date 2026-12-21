@@ -4,7 +4,7 @@
 
 NOVA is an agentic personal intelligence platform: tasks, calendar, finance, documents and routines, coordinated by specialised AI agents, ML models and event-driven data pipelines — with every consequential action gated by user approval.
 
-> Status: **Phase 5 complete (core modules, event backbone, and a privacy-first AI assistant with document search and memory).** Nothing in this repository is production-ready yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for what is built and verified.
+> Status: **Phase 6 complete (core modules, event backbone, a privacy-first AI assistant, and on-device agents that propose changes for your approval).** Nothing in this repository is production-ready yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for what is built and verified.
 
 ## Repository layout
 

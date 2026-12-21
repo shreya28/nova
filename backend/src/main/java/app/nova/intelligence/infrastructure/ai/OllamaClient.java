@@ -79,6 +79,34 @@ public class OllamaClient implements ChatProvider {
         return full.toString();
     }
 
+    /**
+     * One non-streaming call whose output must match {@code schema} (Ollama structured outputs). Temperature 0, so
+     * the same request gives the same plan. Returns the raw JSON text; callers must still validate it.
+     */
+    public String chatStructured(List<ChatMessage> messages, Map<String, Object> schema, int maxTokens) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("model", cfg.chatModel());
+        body.put("messages", messages);
+        body.put("stream", false);
+        body.put("format", schema);
+        body.put("options", Map.of("temperature", 0, "num_ctx", 8192, "num_predict", maxTokens));
+        HttpRequest req = HttpRequest.newBuilder(URI.create(cfg.baseUrl() + "/api/chat"))
+                .timeout(cfg.timeout()).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build();
+        try {
+            HttpResponse<String> res = Http.CLIENT.send(req, HttpResponse.BodyHandlers.ofString());
+            if (res.statusCode() != 200) throw Http.failure("Local model", res);
+            JsonNode node = json.readTree(res.body());
+            if (node.has("error")) throw new ProviderException("Local model error", (Duration) null);
+            return node.path("message").path("content").asString("");
+        } catch (IOException e) {
+            throw new ProviderException("Local model unreachable", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ProviderException("Interrupted", e);
+        }
+    }
+
     /** Embeds texts with the local embedding model. Each vector has {@link #EMBEDDING_DIMENSIONS} entries. */
     public List<float[]> embed(List<String> inputs) {
         if (inputs.isEmpty()) return List.of();

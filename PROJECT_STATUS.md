@@ -2,7 +2,54 @@
 
 _Last updated: 20 Dec 2026_
 
-## Current phase: 5 — AI assistant, document search (RAG) and memory ✅ PASS
+## Current phase: 6 — Agents with tools and an approval inbox ✅ PASS
+
+## Checkpoint 6 report
+
+**PHASE:** 6 — Multi-agent orchestration, tools, approvals and audit
+
+**COMPLETED FEATURES:**
+- **Agents** (`agents` module, migration `V5__agents.sql`): Orchestrator, Schedule, Task Intelligence, Financial Intelligence (read-only) and Document Intelligence are live. Predictive and Wellness (Phase 7) and Notification (Phase 9) are listed honestly as "In development".
+- **How a run works:** the local model plans tool calls in one structured call (JSON schema, temperature 0, at most 6 steps). It sees only your request, the tool list and dates resolved in code, **never your documents, memory or results**, so text hidden in a document can't trigger an action. Read tools run straight away; a second call summarises their results.
+- **12 tools.** Reads: calendar list, free slots, conflicts; tasks list; finance summary (₹ with Indian digit grouping), bills, subscriptions; document search; memory search. Proposals: create event, create task, complete task. **No tool can move money, connect a bank, delete anything or share data**, and an unknown tool the model invents is refused and recorded.
+- **Approval inbox:** every change is a proposal with a plain summary and warnings (time in the past, clash with an existing event, possible duplicate task, guessed time). Nothing changes until you approve. Approval runs the stored, validated arguments, never a new model call. A double click or second tab can't run it twice. Proposals expire after 7 days.
+- **Audit:** every run and step is stored (tool, permission, arguments, reason, result) and shown under Recent runs. Events `agent.run.completed|failed` and `approval.approved|rejected|failed` appear in Activity History, with new filters.
+- **Controls:** switch individual agents off (the Orchestrator stays on). Limits: 6 runs a minute, requests up to 1,000 characters, 50 pending approvals. Agents use only the on-device model; if it isn't running, the run fails with a clear message and nothing goes to the cloud.
+- **Dates resolved in code** ("tomorrow", weekdays, "15 January", "4pm", "for an hour", "this weekend", …), because the model got them wrong when left to itself (measured).
+- **Frontend:** AI Agents page with a request box and examples, live step-by-step view (agent, tool, "Reads" / "Change: needs approval" badge, result), approve and reject cards, approval inbox, recent runs, and agent switches.
+- `docs/AGENT_ARCHITECTURE.md` §6 records where the build differs from the original design, and why.
+
+**TEST RESULTS:**
+- Backend `mvnw verify`: **106/106 pass** (was 90). New: 12 agent integration tests against the in-process model fake (read run and audit; the planner never receives calendar or document text; approve executes exactly once, then 409; reject; expiry; clash warning; invalid date; unknown tool `finance.transfer` refused; ambiguous "complete"; invented due date and priority dropped, guessed event time flagged; switched-off agents blocked; model down and garbled plan; cross-user isolation; validation, 401, account deletion removes all agent data; ₹ formatting) and 4 unit tests (date resolution, ₹ grouping, planner prompt has no money tools and no clock, plan parsing). Architecture rules 4/4.
+- Frontend: typecheck, oxlint 0 warnings, **55/55 tests**, production build pass.
+- **Live with the real `granite4.1:3b` and fictional sample data** (localhost test account):
+  - "What do I have on tomorrow, and am I free in the afternoon?" → calendar list plus free slots → "a project review from 10:00 to 11:00 … free from 12:00 to 17:00" (correct).
+  - "Schedule a dentist appointment on Wednesday at 4pm for an hour" → proposal Wed 23 Dec 16:00–17:00 → approved in the UI → event exists with exactly those times.
+  - "Add a task to renew my passport by 15 January" → proposal due Fri 15 Jan 2027 18:00 → approved → task exists.
+  - "How much have I spent this month, and which bills are due?" → ₹27,801.50 spent, no unpaid bills (matches the sample data).
+  - "Search my documents for the electricity bill due date" → 15 January 2027 from the sample PDF (correct).
+  - A proposal was rejected in the UI, and no task was created.
+  - A run takes about 13–60 s on this laptop's CPU. 0 backend warnings in the final live session.
+- Accessibility (axe-core in the browser, WCAG 2.0–2.2 A/AA including contrast): 0 violations on AI Agents in light and dark, with an expanded run and approval cards on screen.
+
+**Issues found and fixed during verification:**
+- **Clear requests got no plan** ("Which tasks are open?" → nothing): an allowed empty list became the model's shortcut. The schema now needs at least one step, or an explicit `"none"` with a reason. Re-tested live, and both requests now plan correctly.
+- **The model invented details** ("renew my passport" got "due 31 Dec, priority 2"). Due dates and priorities are now dropped unless the request mentions them, and a guessed event time carries a warning.
+- **The first live run took 94 s.** The planner's instructions now stay identical between runs (the clock moved into the request), so Ollama can reuse its work on them. Later runs took 13–60 s. That's not a controlled comparison: some of the gain may be model warm-up.
+- **Kafka briefly fenced itself** while the model kept every CPU core busy, which produced 89 "not the correct coordinator" warnings. The broker session timeout is now 60 s (`compose.yaml`), and the same load produced 0 warnings.
+- The free-time result described the 08:00–21:00 search window even when you asked about the afternoon only. Fixed.
+
+**STATUS:** PASS
+
+**UNRESOLVED ISSUES / LIMITS:**
+- **Slow:** 13–60 s per request on CPU. A GPU or a smaller task-specific model would help, and agents deliberately never fall back to cloud AI.
+- **A small model's judgment:** "Order me a pizza" produced a proposal for a task called "Order pizza" (harmless, because it needed approval and was rejected). Summaries can be terse ("There are 5 open tasks"); the full step results are shown above them.
+- If the backend stops in the middle of carrying out an approved change, that approval stays "EXECUTING" and needs a manual fix. There's no automatic recovery yet.
+- A time in the past or a clash produces a warning, not a block, so you can still choose to approve it.
+- Cloud AI providers are still untested with real keys (unchanged from Phase 5).
+
+**NEXT STEPS:** Phase 7: the Python ML service (priority and duration prediction, spending anomaly detection, forecasts) and the Predictive and Wellness agents.
+
 
 ## Checkpoint 5 report
 
@@ -251,3 +298,4 @@ Audited 20 Dec 2026 on the development machine (Windows 11).
 | 3 | PASS | 20 Dec 2026 |
 | 4 | PASS | 20 Dec 2026 |
 | 5 | PASS | 20 Dec 2026 |
+| 6 | PASS | 21 Dec 2026 |

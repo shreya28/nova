@@ -46,7 +46,7 @@ export const navSections: NavSection[] = [
     title: 'Intelligence',
     items: [
       { label: 'AI Assistant', path: '/assistant', icon: Sparkles, description: 'Ask questions; private ones are answered on this device.', phase: 5 },
-      { label: 'AI Agents', path: '/agents', icon: Bot, description: 'Specialised agents, their permissions and runs.', phase: 6 },
+      { label: 'AI Agents', path: '/agents', icon: Bot, description: 'Agents that plan with your data on this device and wait for your approval before changing anything.', phase: 6 },
       { label: 'Personal Memory', path: '/memory', icon: BrainCircuit, description: 'Inspect and control what NOVA remembers.', phase: 5 },
       { label: 'Knowledge Graph', path: '/knowledge', icon: Network, description: 'How your tasks, events, documents and money connect.', phase: 8 },
     ],

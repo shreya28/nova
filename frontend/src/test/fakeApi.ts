@@ -2,7 +2,7 @@
  * In-memory stand-in for the NOVA API used by UI tests. Sample data only (fictional names and amounts).
  * It mirrors the real endpoints' shapes closely enough to exercise the pages; the backend has its own integration tests.
  */
-import type { ActivityItem, ChatMessageView, ConversationThread, MemoryItem, Bill, CalendarEvent, NovaDocument, Subscription, Task, Transaction, User } from '../lib/types'
+import type { ActivityItem, AgentView, ApprovalView, RunView, StepView, ChatMessageView, ConversationThread, MemoryItem, Bill, CalendarEvent, NovaDocument, Subscription, Task, Transaction, User } from '../lib/types'
 
 export const sampleUser: User = {
   id: '01000000-0000-7000-8000-000000000001',
@@ -27,6 +27,9 @@ interface State {
   localOnly: boolean
   /** When set, the assistant stream ends with this error instead of an answer. */
   assistantError: string | null
+  agents: AgentView[]
+  approvals: ApprovalView[]
+  runs: RunView[]
   calls: { method: string; path: string; body?: unknown }[]
 }
 
@@ -53,8 +56,25 @@ export function makeTask(partial: Partial<Task> = {}): Task {
   }
 }
 
+export function sampleAgents(): AgentView[] {
+  const live = (key: string, name: string, tools: AgentView['tools'], canSwitchOff = true): AgentView =>
+    ({ key, name, description: `${name} (sample description).`, live: true, plannedPhase: null, enabled: true, canSwitchOff, tools })
+  const planned = (key: string, name: string, phase: number): AgentView =>
+    ({ key, name, description: `${name} (sample description).`, live: false, plannedPhase: phase, enabled: false, canSwitchOff: true, tools: [] })
+  return [
+    live('orchestrator', 'Orchestrator', [{ name: 'memory.search', permission: 'READ', description: 'search what the user asked NOVA to remember' }], false),
+    live('schedule', 'Schedule', [{ name: 'calendar.list', permission: 'READ', description: 'list calendar events' }, { name: 'calendar.createEvent', permission: 'WRITE', description: 'propose a new event' }]),
+    live('tasks', 'Task Intelligence', [{ name: 'tasks.create', permission: 'WRITE', description: 'propose a new task' }]),
+    live('finance', 'Financial Intelligence', [{ name: 'finance.summary', permission: 'READ', description: 'income, spending by category, budgets' }]),
+    live('documents', 'Document Intelligence', [{ name: 'documents.search', permission: 'READ', description: "search the user's documents" }]),
+    planned('predictive', 'Predictive Intelligence', 7),
+    planned('wellness', 'Wellness & Routine', 7),
+    planned('notification', 'Notification', 9),
+  ]
+}
+
 export function createFakeApi(initial: Partial<State> = {}) {
-  const state: State = { signedIn: false, tasks: [], events: [], transactions: [], bills: [], subscriptions: [], documents: [], activity: [], memories: [], conversations: [], localOnly: false, assistantError: null, calls: [], ...initial }
+  const state: State = { signedIn: false, tasks: [], events: [], transactions: [], bills: [], subscriptions: [], documents: [], activity: [], memories: [], conversations: [], localOnly: false, assistantError: null, agents: sampleAgents(), approvals: [], runs: [], calls: [], ...initial }
 
   const json = (status: number, body: unknown) =>
     new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': status >= 400 ? 'application/problem+json' : 'application/json' } })
@@ -141,6 +161,69 @@ export function createFakeApi(initial: Partial<State> = {}) {
         t.messages.push(reply)
       }
       return new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } })
+    }
+
+    // ---- agents ----
+    if (path === '/agents' && method === 'GET') return json(200, state.agents)
+    const agentKey = path.match(/^\/agents\/([a-z]+)$/)
+    if (agentKey && method === 'PATCH') {
+      const a = state.agents.find((x) => x.key === agentKey[1])
+      if (!a) return problem(404, 'Agent not found.')
+      if (!a.canSwitchOff) return problem(400, "The Orchestrator can't be switched off.")
+      a.enabled = Boolean(body.enabled)
+      return json(200, a)
+    }
+    if (path.startsWith('/agents/runs') && method === 'GET') {
+      const one = path.match(/^\/agents\/runs\/([^/?]+)$/)
+      if (one) {
+        const r = state.runs.find((x) => x.id === one[1])
+        return r ? json(200, r) : problem(404, 'Agent run not found.')
+      }
+      return json(200, state.runs.map((r) => ({ ...r, steps: null })))
+    }
+    if (path === '/agents/runs' && method === 'POST') {
+      const goal = String(body.goal ?? '').trim()
+      if (!goal) return problem(400, 'Tell the agents what you need.')
+      const now = new Date().toISOString()
+      const runId = id()
+      const ev = (name: string, data: unknown) => `event:${name}\ndata:${JSON.stringify(data)}\n\n`
+      let step: StepView
+      let summary: string
+      if (/task/i.test(goal)) {
+        const approval: ApprovalView = { id: id(), runId, agent: 'tasks', agentName: 'Task Intelligence', tool: 'tasks.create', summary: 'Add task “Renew passport”, due Fri 15 Jan 2027 18:00',
+          warnings: [], status: 'PENDING', result: null, createdAt: now, expiresAt: '2027-01-01T00:00:00Z', decidedAt: null }
+        state.approvals.unshift(approval)
+        step = { ordinal: 0, agent: 'tasks', agentName: 'Task Intelligence', tool: 'tasks.create', permission: 'WRITE', why: 'The user asked for a task.', status: 'AWAITING_APPROVAL', result: approval.summary + ' (waiting for your approval)', approval }
+        summary = "I've prepared 1 change for you to approve. Nothing has changed yet."
+      } else {
+        step = { ordinal: 0, agent: 'schedule', agentName: 'Schedule', tool: 'calendar.list', permission: 'READ', why: 'Check tomorrow.', status: 'DONE', result: '1 event on Tue 22 Dec.\n- Tue 22 Dec, 10:00–11:00: Project review', approval: null }
+        summary = 'Tomorrow you have **Project review** at 10:00.'
+      }
+      const run: RunView = { id: runId, goal, status: step.approval ? 'WAITING_APPROVAL' : 'COMPLETED', summary, error: null, model: 'granite4.1:3b', createdAt: now, finishedAt: now, steps: [step] }
+      state.runs.unshift(run)
+      let stream = ev('run', { runId }) + ev('plan', { steps: [{ ...step, status: 'PLANNED', result: null, approval: null }] }) + ev('step', step)
+      for (const piece of summary.match(/.{1,10}/g) ?? []) stream += ev('text', { t: piece })
+      stream += ev('done', run)
+      return new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } })
+    }
+    if (path.startsWith('/approvals') && method === 'GET') {
+      const status = url.searchParams.get('status')
+      return json(200, state.approvals.filter((a) => !status || a.status === status))
+    }
+    const decide = path.match(/^\/approvals\/([^/]+)\/(approve|reject)$/)
+    if (decide && method === 'POST') {
+      const a = state.approvals.find((x) => x.id === decide[1])
+      if (!a) return problem(404, 'Approval request not found.')
+      if (a.status !== 'PENDING') return problem(409, 'This change was already decided.')
+      a.status = decide[2] === 'approve' ? 'EXECUTED' : 'REJECTED'
+      a.decidedAt = new Date().toISOString()
+      if (a.status === 'EXECUTED') {
+        a.result = 'Added the task “Renew passport”.'
+        state.tasks.push(makeTask({ title: 'Renew passport' }))
+      }
+      const run = state.runs.find((r) => r.id === a.runId)
+      if (run) run.status = 'COMPLETED'
+      return json(200, a)
     }
 
     // ---- memory ----

@@ -29,6 +29,8 @@ public final class FakeAiServer {
     public final List<Call> calls = new CopyOnWriteArrayList<>();
     public final AtomicBoolean localDown = new AtomicBoolean(false);
     public final AtomicInteger groqStatus = new AtomicInteger(200);
+    /** Replies to structured (agent planning) calls, in order; when empty, an empty plan. */
+    public final java.util.concurrent.ConcurrentLinkedQueue<String> plans = new java.util.concurrent.ConcurrentLinkedQueue<>();
     private final HttpServer server;
 
     private FakeAiServer() {
@@ -54,6 +56,7 @@ public final class FakeAiServer {
         calls.clear();
         localDown.set(false);
         groqStatus.set(200);
+        plans.clear();
     }
 
     public List<Call> calls(String provider) {
@@ -69,6 +72,11 @@ public final class FakeAiServer {
         calls.add(new Call("local", "chat", body, null, null));
         if (localDown.get()) {
             reply(ex, 500, "{\"error\":\"down\"}");
+            return;
+        }
+        if (JSON.readTree(body).has("format")) {
+            String plan = plans.poll();
+            reply(ex, 200, JSON.writeValueAsString(java.util.Map.of("message", java.util.Map.of("role", "assistant", "content", plan == null ? "{\"steps\":[]}" : plan), "done", true)));
             return;
         }
         ex.getResponseHeaders().add("Content-Type", "application/x-ndjson");

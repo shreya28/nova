@@ -4,6 +4,7 @@ import { AppShell } from '../components/layout/AppShell'
 import { ActivityPage } from '../features/activity/ActivityPage'
 import { AssistantPage } from '../features/assistant/AssistantPage'
 import { MemoryPage } from '../features/memory/MemoryPage'
+import { AgentsPage } from '../features/agents/AgentsPage'
 import { AuthPage } from '../features/auth/AuthPage'
 import { CalendarPage } from '../features/calendar/CalendarPage'
 import { DocumentsPage } from '../features/documents/DocumentsPage'
@@ -25,6 +26,7 @@ const livePages: Record<string, ReactNode> = {
   '/activity': <ActivityPage />,
   '/assistant': <AssistantPage />,
   '/memory': <MemoryPage />,
+  '/agents': <AgentsPage />,
 }
 
 export const routes: RouteObject[] = [

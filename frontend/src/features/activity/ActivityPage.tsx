@@ -1,4 +1,4 @@
-import { Activity, CalendarDays, CheckSquare, FileText, Receipt, UserRound, Wallet, type LucideIcon } from 'lucide-react'
+import { Activity, Bot, CalendarDays, CheckSquare, FileText, Receipt, UserRound, Wallet, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useSession } from '../../app/session'
@@ -24,6 +24,11 @@ const LABELS: Record<string, string> = {
   'finance.budget_set': 'Set a budget',
   'document.uploaded': 'Uploaded a document',
   'document.deleted': 'Deleted a document',
+  'agent.run.completed': 'Ran your agents',
+  'agent.run.failed': 'An agent run failed',
+  'approval.approved': 'Approved a change an agent proposed',
+  'approval.rejected': 'Rejected a change an agent proposed',
+  'approval.failed': 'An approved change couldn’t be made',
 }
 
 const KIND: Record<ActivityItem['aggregateType'], { icon: LucideIcon; to: string; label: string }> = {
@@ -35,6 +40,8 @@ const KIND: Record<ActivityItem['aggregateType'], { icon: LucideIcon; to: string
   subscription: { icon: Wallet, to: '/finance', label: 'Finance' },
   document: { icon: FileText, to: '/documents', label: 'Documents' },
   user: { icon: UserRound, to: '/settings', label: 'Account' },
+  agent_run: { icon: Bot, to: '/agents', label: 'AI Agents' },
+  approval: { icon: Bot, to: '/agents', label: 'AI Agents' },
 }
 
 const FILTERS = [
@@ -44,6 +51,8 @@ const FILTERS = [
   ['transaction', 'Transactions'],
   ['bill', 'Bills'],
   ['document', 'Documents'],
+  ['agent_run', 'Agent runs'],
+  ['approval', 'Approvals'],
 ] as const
 
 /** Humanises an unknown event type ("finance.bill_paid" → "Bill paid") so new events still read sensibly. */

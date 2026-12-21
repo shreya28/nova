@@ -154,7 +154,7 @@ export interface NovaDocument {
 export interface ActivityItem {
   id: string
   type: string
-  aggregateType: 'task' | 'calendar_event' | 'transaction' | 'bill' | 'budget' | 'subscription' | 'document' | 'user'
+  aggregateType: 'task' | 'calendar_event' | 'transaction' | 'bill' | 'budget' | 'subscription' | 'document' | 'user' | 'agent_run' | 'approval'
   aggregateId: string | null
   occurredAt: string
 }
@@ -208,4 +208,60 @@ export interface MemoryItem {
   source: 'USER' | 'CHAT'
   createdAt: string
   updatedAt: string
+}
+
+// ---- Agents (Phase 6)
+
+export type ApprovalStatus = 'PENDING' | 'EXECUTING' | 'EXECUTED' | 'REJECTED' | 'EXPIRED' | 'FAILED'
+export type StepStatus = 'PLANNED' | 'DONE' | 'AWAITING_APPROVAL' | 'BLOCKED' | 'FAILED'
+export type RunStatus = 'RUNNING' | 'COMPLETED' | 'WAITING_APPROVAL' | 'FAILED'
+
+export interface ApprovalView {
+  id: string
+  runId: string | null
+  agent: string
+  agentName: string
+  tool: string
+  summary: string
+  warnings: string[]
+  status: ApprovalStatus
+  result: string | null
+  createdAt: string
+  expiresAt: string
+  decidedAt: string | null
+}
+
+export interface StepView {
+  ordinal: number
+  agent: string
+  agentName: string
+  tool: string
+  permission: 'READ' | 'WRITE' | 'UNKNOWN'
+  why: string | null
+  status: StepStatus
+  result: string | null
+  approval: ApprovalView | null
+}
+
+export interface RunView {
+  id: string
+  goal: string
+  status: RunStatus
+  summary: string | null
+  error: string | null
+  model: string | null
+  createdAt: string
+  finishedAt: string | null
+  steps: StepView[] | null
+}
+
+export interface AgentView {
+  key: string
+  name: string
+  description: string
+  live: boolean
+  plannedPhase: number | null
+  enabled: boolean
+  canSwitchOff: boolean
+  tools: { name: string; permission: 'READ' | 'WRITE'; description: string }[]
 }

@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/activity")
 public class ActivityController {
 
-    private static final Set<String> AGGREGATES = Set.of("task", "calendar_event", "transaction", "bill", "budget", "subscription", "document", "user");
+    private static final Set<String> AGGREGATES = Set.of("task", "calendar_event", "transaction", "bill", "budget", "subscription", "document", "user", "agent_run", "approval");
 
     private final ActivityService activity;
 

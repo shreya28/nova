@@ -44,7 +44,7 @@ class ArchitectureTest {
 
     @Test
     void modulesDoNotReachIntoOtherModulesInfrastructure() {
-        for (String module : new String[] {"identity", "activity", "tasks", "calendar", "finance", "documents", "intelligence"}) {
+        for (String module : new String[] {"identity", "activity", "tasks", "calendar", "finance", "documents", "intelligence", "agents"}) {
             noClasses().that().resideOutsideOfPackage("app.nova." + module + "..")
                     .should().dependOnClassesThat().resideInAPackage("app.nova." + module + ".infrastructure..")
                     .allowEmptyShould(true)

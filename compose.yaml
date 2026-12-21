@@ -53,6 +53,9 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # The local AI model can keep every CPU core busy for a minute at a time. The default 9 s broker session is
+      # too short for that on a laptop: the broker briefly fenced itself and consumers saw NOT_COORDINATOR warnings.
+      KAFKA_BROKER_SESSION_TIMEOUT_MS: 60000
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
       KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
     ports:
