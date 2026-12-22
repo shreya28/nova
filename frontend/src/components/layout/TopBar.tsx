@@ -26,7 +26,7 @@ export function TopBar({ onOpenSearch, onOpenMobileNav }: { onOpenSearch: () => 
       <button
         type="button"
         onClick={onOpenSearch}
-        className="flex h-8 w-full min-w-0 max-w-sm items-center gap-2 rounded-lg border border-border bg-surface px-2.5 text-[13px] text-fg-subtle shadow-card transition-colors hover:border-border-strong"
+        className="flex h-8 w-full min-w-0 max-w-sm items-center gap-2 rounded-lg border border-border bg-surface px-2.5 text-xs text-fg-subtle shadow-card transition-colors hover:border-border-strong"
       >
         <Search className="size-4" aria-hidden />
         <span className="flex-1 truncate text-left">Search NOVA…</span>
@@ -57,7 +57,7 @@ export function TopBar({ onOpenSearch, onOpenMobileNav }: { onOpenSearch: () => 
                       close()
                       navigate(a.to)
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] text-fg hover:bg-surface-hover"
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs text-fg hover:bg-surface-hover"
                   >
                     <a.icon className="size-4 text-fg-subtle" aria-hidden />
                     {a.label}
@@ -89,7 +89,7 @@ export function TopBar({ onOpenSearch, onOpenMobileNav }: { onOpenSearch: () => 
           {(close) => (
             <div>
               <div className="px-2.5 py-2">
-                <p className="text-[13px] font-medium">{user.displayName}</p>
+                <p className="text-xs font-medium">{user.displayName}</p>
                 <p className="text-2xs text-fg-subtle">{user.email}</p>
               </div>
               <div className="my-1 h-px bg-border" />
@@ -97,7 +97,7 @@ export function TopBar({ onOpenSearch, onOpenMobileNav }: { onOpenSearch: () => 
                 { label: 'Profile', icon: User, to: '/settings' },
                 { label: 'Settings', icon: Settings, to: '/settings' },
               ].map((i) => (
-                <Link key={i.label} to={i.to} onClick={close} className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] hover:bg-surface-hover">
+                <Link key={i.label} to={i.to} onClick={close} className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs hover:bg-surface-hover">
                   <i.icon className="size-4 text-fg-subtle" aria-hidden />
                   {i.label}
                 </Link>
@@ -108,7 +108,7 @@ export function TopBar({ onOpenSearch, onOpenMobileNav }: { onOpenSearch: () => 
                   close()
                   logout()
                 }}
-                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-fg hover:bg-surface-hover"
+                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs text-fg hover:bg-surface-hover"
               >
                 <LogOut className="size-4 text-fg-subtle" aria-hidden />
                 Sign out

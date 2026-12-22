@@ -158,7 +158,7 @@ function TaskRow({ task: t, blocked, timezone, onToggle, onDelete, onEdit, expan
         {done ? <CheckCircle2 className="size-[18px] text-success" aria-hidden /> : blocked ? <Lock className="size-[18px]" aria-hidden /> : <Circle className="size-[18px]" aria-hidden />}
       </button>
       <button type="button" onClick={onEdit} aria-expanded={expanded} className="min-w-0 flex-1 text-left">
-        <p className={clsx('text-[13px] font-medium', done ? 'text-fg-subtle line-through' : 'text-fg')}>{t.title}</p>
+        <p className={clsx('text-xs font-medium', done ? 'text-fg-subtle line-through' : 'text-fg')}>{t.title}</p>
         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-2xs text-fg-subtle">
           {t.priority <= 2 && !done && <Badge tone={p.tone}>{p.label}</Badge>}
           {blocked && <Badge tone="warning">Blocked</Badge>}

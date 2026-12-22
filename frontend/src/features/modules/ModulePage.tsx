@@ -17,7 +17,7 @@ export function ModulePage({ item }: { item: NavItem }) {
             {item.label}
             <Badge>In development</Badge>
           </h1>
-          <p className="text-[13px] text-fg-subtle">{item.description}</p>
+          <p className="text-xs text-fg-subtle">{item.description}</p>
         </div>
       </div>
       <Card className="mt-6">
@@ -26,7 +26,7 @@ export function ModulePage({ item }: { item: NavItem }) {
           title={`${item.label} is being built`}
           description={`This module is scheduled for Phase ${item.phase} of the NOVA roadmap. Nothing here uses or stores your data yet.`}
           action={
-            <Link to="/" className="text-[13px] font-medium text-accent hover:underline">
+            <Link to="/" className="text-xs font-medium text-accent hover:underline">
               Back to Overview
             </Link>
           }
@@ -53,7 +53,7 @@ export function NotFoundPage() {
           title="Page not found"
           description="That page doesn't exist. Check the address or use search (Ctrl K)."
           action={
-            <Link to="/" className="text-[13px] font-medium text-accent hover:underline">
+            <Link to="/" className="text-xs font-medium text-accent hover:underline">
               Go to Overview
             </Link>
           }

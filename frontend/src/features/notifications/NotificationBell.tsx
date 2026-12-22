@@ -72,7 +72,7 @@ export function NotificationBell() {
       {(close) => (
         <div>
           <div className="flex items-center border-b border-border px-4 py-3">
-            <h2 className="text-[13px] font-semibold">Notifications</h2>
+            <h2 className="text-xs font-semibold">Notifications</h2>
             {unread > 0 && (
               <button type="button" onClick={readAll} className="ml-auto flex items-center gap-1 text-xs text-fg-subtle hover:text-fg">
                 <CheckCheck className="size-3.5" aria-hidden />
@@ -94,7 +94,7 @@ export function NotificationBell() {
                   <button type="button" onClick={() => open(n, close)} className="flex w-full gap-2.5 px-4 py-3 text-left hover:bg-surface-hover">
                     <span aria-hidden className={clsx('mt-1.5 size-1.5 shrink-0 rounded-full', n.read ? 'bg-transparent' : 'bg-accent')} />
                     <span className="min-w-0 flex-1">
-                      <span className={clsx('block text-[13px]', !n.read && 'font-medium')}>
+                      <span className={clsx('block text-xs', !n.read && 'font-medium')}>
                         {n.title}
                         {!n.read && <span className="sr-only"> (unread)</span>}
                       </span>

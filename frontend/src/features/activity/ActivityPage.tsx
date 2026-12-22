@@ -128,7 +128,7 @@ export function ActivityPage() {
                           <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-surface-2">
                             <Icon className="size-3.5 text-fg-subtle" aria-hidden />
                           </span>
-                          <span className="min-w-0 flex-1 truncate text-[13px] text-fg">{activityLabel(item.type)}</span>
+                          <span className="min-w-0 flex-1 truncate text-xs text-fg">{activityLabel(item.type)}</span>
                           <Link to={kind.to} className="hidden text-2xs text-fg-subtle hover:text-accent sm:inline">
                             {kind.label}
                           </Link>

@@ -35,13 +35,13 @@ export function AiPrivacyCard() {
         <label className="flex cursor-pointer items-start gap-3">
           <input type="checkbox" className="mt-0.5 accent-[var(--color-accent)]" checked={!!user.aiLocalOnly} disabled={busy} onChange={(e) => toggle(e.target.checked)} />
           <span>
-            <span className="block text-[13px] font-medium text-fg">Keep all AI on this device</span>
+            <span className="block text-xs font-medium text-fg">Keep all AI on this device</span>
             <span className="block text-2xs text-fg-subtle">Never use cloud AI, even for general questions. Answers may be slower.</span>
           </span>
         </label>
         {error && <InlineAlert>{error}</InlineAlert>}
         {s && (
-          <ul className="divide-y divide-border rounded-md border border-border text-[13px]">
+          <ul className="divide-y divide-border rounded-md border border-border text-xs">
             <li className="flex items-center gap-2 px-3 py-2">
               <Cpu className="size-3.5 text-fg-subtle" aria-hidden />
               <span className="flex-1">On-device model <span className="text-fg-subtle">({s.local.chatModel})</span></span>

@@ -47,7 +47,7 @@ export function BriefingCard() {
               <Skeleton className="h-4 w-1/2" />
             </div>
           ) : data ? (
-            <ul className="mt-1.5 space-y-1 text-[13px] text-fg-muted">
+            <ul className="mt-1.5 space-y-1 text-xs text-fg-muted">
               {data.highlights.map((h) => (
                 <li key={h} className="flex gap-2">
                   <span aria-hidden className="mt-2 size-1 shrink-0 rounded-full bg-fg-subtle" />

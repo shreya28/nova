@@ -182,7 +182,7 @@ export function AssistantPage() {
                 {list.map((c) => (
                   <li key={c.id} className="group flex items-center gap-1">
                     <button type="button" onClick={() => open(c.id)} aria-current={c.id === activeId ? 'page' : undefined}
-                      className={clsx('flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px]', c.id === activeId ? 'bg-surface-2 text-fg' : 'text-fg-muted hover:bg-surface-2')}>
+                      className={clsx('flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs', c.id === activeId ? 'bg-surface-2 text-fg' : 'text-fg-muted hover:bg-surface-2')}>
                       {c.dataClass === 'PERSONAL' ? <Lock className="size-3 shrink-0 text-success" aria-label="Private" /> : <Cloud className="size-3 shrink-0 text-fg-subtle" aria-label="General" />}
                       <span className="truncate">{c.title}</span>
                     </button>
@@ -213,7 +213,7 @@ export function AssistantPage() {
                 <ul className="mt-4 grid w-full max-w-xl gap-2 sm:grid-cols-3">
                   {SUGGESTIONS.map((sg) => (
                     <li key={sg.text}>
-                      <button type="button" onClick={() => void send(sg.text)} className="h-full w-full rounded-lg border border-border p-3 text-left text-[13px] text-fg hover:bg-surface-2">
+                      <button type="button" onClick={() => void send(sg.text)} className="h-full w-full rounded-lg border border-border p-3 text-left text-xs text-fg hover:bg-surface-2">
                         {sg.text}
                         <span className="mt-1 block text-2xs text-fg-subtle">{sg.hint}</span>
                       </button>

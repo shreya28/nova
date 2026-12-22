@@ -105,7 +105,7 @@ export function OverviewPage() {
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-fg sm:text-[28px]">
             {greeting(hour)}, {firstName}
           </h1>
-          <div className="mt-1 min-h-5 text-[13px] text-fg-muted">{summaryLine ?? <Skeleton className="h-4 w-72" />}</div>
+          <div className="mt-1 min-h-5 text-xs text-fg-muted">{summaryLine ?? <Skeleton className="h-4 w-72" />}</div>
         </div>
         <Link to="/tasks" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg shadow-card hover:bg-accent-hover">
           <ListChecks className="size-4" aria-hidden />
@@ -142,14 +142,14 @@ export function OverviewPage() {
             ) : events.error ? (
               <InlineAlert>{errorMessage(events.error)}</InlineAlert>
             ) : !events.data?.length ? (
-              <p className="text-[13px] text-fg-subtle">Nothing scheduled today.</p>
+              <p className="text-xs text-fg-subtle">Nothing scheduled today.</p>
             ) : (
               <ol className="space-y-1.5">
                 {events.data.map((e) => (
                   <li key={e.id} className="flex gap-3">
                     <span className="w-14 shrink-0 pt-1.5 text-right text-2xs tabular-nums text-fg-subtle">{e.allDay ? 'All day' : formatTime(e.startsAt, tz)}</span>
                     <div className="flex-1 rounded-md border-l-2 border-l-accent bg-accent-soft/30 px-3 py-1.5">
-                      <p className="text-[13px] font-medium text-fg">{e.title}</p>
+                      <p className="text-xs font-medium text-fg">{e.title}</p>
                       <p className="text-2xs text-fg-subtle">
                         {formatTime(e.startsAt, tz)}–{formatTime(e.endsAt, tz)}
                         {e.location && ` · ${e.location}`}
@@ -182,7 +182,7 @@ export function OverviewPage() {
                       <button type="button" onClick={() => complete(t)} aria-label={`Complete "${t.title}"`} className="text-fg-subtle hover:text-accent">
                         <Circle className="size-[18px]" aria-hidden />
                       </button>
-                      <span className="min-w-0 flex-1 truncate text-[13px] text-fg">{t.title}</span>
+                      <span className="min-w-0 flex-1 truncate text-xs text-fg">{t.title}</span>
                       {t.priority <= 2 && <Badge tone={t.priority === 1 ? 'danger' : 'warning'}>{t.priority === 1 ? 'Urgent' : 'High'}</Badge>}
                       {due && <span className={clsx('shrink-0 text-2xs tabular-nums', due.overdue ? 'font-medium text-danger' : 'text-fg-subtle')}>{due.label}</span>}
                     </li>
@@ -197,7 +197,7 @@ export function OverviewPage() {
           <CardHeader title="Coming up" icon={CalendarClock} description="Next 14 days: bills, renewals and task deadlines" />
           <div className="px-5 pb-5">
             {deadlines.length === 0 ? (
-              <p className="text-[13px] text-fg-subtle">Nothing due in the next two weeks.</p>
+              <p className="text-xs text-fg-subtle">Nothing due in the next two weeks.</p>
             ) : (
               <ul className="space-y-2">
                 {deadlines.map((d) => {
@@ -207,7 +207,7 @@ export function OverviewPage() {
                       <span className={clsx('flex size-7 shrink-0 items-center justify-center rounded-md', d.urgent ? 'bg-danger-soft' : 'bg-surface-2')}>
                         <Icon className={clsx('size-3.5', d.urgent ? 'text-danger' : 'text-fg-subtle')} aria-hidden />
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-[13px] text-fg">{d.title}</span>
+                      <span className="min-w-0 flex-1 truncate text-xs text-fg">{d.title}</span>
                       {d.amountMinor !== undefined && <span className="text-xs tabular-nums text-fg-muted">{formatINR(d.amountMinor)}</span>}
                       <span className={clsx('w-16 shrink-0 text-right text-2xs tabular-nums', d.urgent ? 'font-medium text-danger' : 'text-fg-subtle')}>
                         {d.when === today ? 'Today' : formatLocalDate(d.when, { day: 'numeric', month: 'short' })}
@@ -228,7 +228,7 @@ export function OverviewPage() {
             ) : summary.error ? (
               <InlineAlert>{errorMessage(summary.error)}</InlineAlert>
             ) : !summary.data?.byCategory.length ? (
-              <p className="text-[13px] text-fg-subtle">No spending recorded this month.</p>
+              <p className="text-xs text-fg-subtle">No spending recorded this month.</p>
             ) : (
               <ul className="space-y-3">
                 {summary.data.byCategory.slice(0, 5).map((c) => {

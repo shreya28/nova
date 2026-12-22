@@ -215,7 +215,7 @@ function AnomaliesCard({ report, onDismissed }: { report: AnomalyReport; onDismi
             {report.items.map((a) => (
               <li key={a.transactionId} className="flex items-start gap-3 px-5 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
+                  <p className="flex flex-wrap items-baseline gap-x-2 text-xs">
                     <span className="truncate font-medium">{a.description}</span>
                     <span className="text-xs text-fg-subtle">
                       {a.category} ·{' '}
@@ -227,7 +227,7 @@ function AnomaliesCard({ report, onDismissed }: { report: AnomalyReport; onDismi
                   </p>
                   <p className="mt-0.5 text-xs text-fg-muted">{a.why}</p>
                 </div>
-                <span className="text-[13px] font-medium tabular-nums">{formatINR(a.amountMinor)}</span>
+                <span className="text-xs font-medium tabular-nums">{formatINR(a.amountMinor)}</span>
                 <IconButton icon={X} label={`Not unusual: hide ${a.description}`} disabled={busy === a.transactionId} onClick={() => dismiss(a.transactionId)} />
               </li>
             ))}

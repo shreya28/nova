@@ -17,6 +17,7 @@ import { SettingsPage } from '../features/settings/SettingsPage'
 import { TasksPage } from '../features/tasks/TasksPage'
 import { allNavItems } from './navigation'
 import { RequireAuth } from './RequireAuth'
+import { NovaGallery } from '../features/dev/NovaGallery'
 
 /** Modules that are live. Everything else renders an honest "in development" page. */
 const livePages: Record<string, ReactNode> = {
@@ -34,6 +35,7 @@ const livePages: Record<string, ReactNode> = {
 }
 
 export const routes: RouteObject[] = [
+  ...(import.meta.env.DEV ? [{ path: '/_nova', element: <NovaGallery /> }] : []),
   { path: '/login', element: <AuthPage mode="login" />, errorElement: <RouteError /> },
   { path: '/register', element: <AuthPage mode="register" />, errorElement: <RouteError /> },
   {

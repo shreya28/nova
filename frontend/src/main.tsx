@@ -1,4 +1,5 @@
-import '@fontsource-variable/inter'
+import '@fontsource-variable/plus-jakarta-sans'
+import '@fontsource-variable/nunito'
 import '@fontsource-variable/geist-mono'
 import './index.css'
 import { StrictMode } from 'react'

@@ -47,7 +47,7 @@ export function ScheduleSuggestionsCard() {
             {data.items.map((s) => (
               <li key={s.taskId} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
                 <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-medium">{s.title}</p>
+                  <p className="text-xs font-medium">{s.title}</p>
                   <p className="text-xs text-fg-subtle">
                     {formatDate(s.start, user.timezone, { weekday: 'short', day: 'numeric', month: 'short' })} · {formatTime(s.start, user.timezone)}–{formatTime(s.end, user.timezone)} · {s.reason}
                   </p>
@@ -113,7 +113,7 @@ export function WhatIfCard() {
       <div className="px-5 pb-5" aria-live="polite">
         {error && <InlineAlert>{error}</InlineAlert>}
         {result && (
-          <div className="rounded-lg border border-border bg-surface-hover/40 p-3 text-[13px]">
+          <div className="rounded-lg border border-border bg-surface-hover/40 p-3 text-xs">
             <p>
               You spend about <strong>{formatINR(result.averageMonthlyMinor, { whole: true })}</strong> a month on {result.category} (average of {result.months}{' '}
               {result.months === 1 ? 'month' : 'months'}).

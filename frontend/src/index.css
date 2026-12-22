@@ -3,70 +3,104 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * NOVA design tokens.
- * Raw palette lives in --nova-* custom properties (switched by theme);
- * Tailwind utilities map onto them via @theme (bg-surface, text-fg-muted, ...).
+ * NOVA design tokens (redesign, Dec 2026).
+ * Warm ivory paper, white surfaces, one violet accent. Pastel tints mean an area of life:
+ *   tasks = lavender, calendar = powder blue, money = mint, documents = peach, insights = butter, nova/chat = pink.
+ * Each tint has an "ink" partner for icons and text placed on it. Raw values live in --nova-*; Tailwind maps them below.
  */
 :root {
-  --nova-bg: #f7f8fa;
+  --nova-bg: #fffcf7;
   --nova-surface: #ffffff;
-  --nova-surface-2: #f2f4f7;
-  --nova-surface-hover: #f4f5f8;
-  --nova-fg: #171a21;
-  --nova-fg-muted: #4f5664;
-  --nova-fg-subtle: #626a7a;
-  --nova-border: #e8eaf0;
-  --nova-border-strong: #d9dce5;
-  --nova-accent: #4a55d1;
-  --nova-accent-hover: #3d47bd;
-  --nova-accent-soft: #eef0fd;
+  --nova-surface-2: #f8f5ef;
+  --nova-surface-hover: #f6f2ff;
+  --nova-fg: #29283a;
+  --nova-fg-muted: #5a5770;
+  --nova-fg-subtle: #6a6780;
+  --nova-fg-faint: #858296;
+  --nova-border: #efeae2;
+  --nova-border-strong: #e2dcd2;
+  --nova-accent: #7462f0;
+  --nova-accent-hover: #6351e6;
+  --nova-accent-soft: #efebff;
   --nova-accent-fg: #ffffff;
-  --nova-success: #1f7553;
-  --nova-success-soft: #e8f5ef;
-  --nova-warning: #8c5b10;
-  --nova-warning-soft: #fbf3e4;
-  --nova-danger: #b0402f;
-  --nova-danger-soft: #fcefed;
-  --nova-shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.04);
-  --nova-shadow-lg: 0 12px 32px -8px rgb(16 24 40 / 0.16), 0 2px 6px rgb(16 24 40 / 0.06);
-  --nova-chart-1: #4a55d1;
-  --nova-chart-2: #2f8f6a;
-  --nova-chart-3: #c58a2c;
-  --nova-chart-grid: #eceef3;
+  --nova-success: #23845a;
+  --nova-success-soft: #e3f6ec;
+  --nova-warning: #94600a;
+  --nova-warning-soft: #fff4d1;
+  --nova-danger: #c23d4f;
+  --nova-danger-soft: #ffe8ec;
+
+  --nova-lavender: #e9e2ff;
+  --nova-lavender-ink: #5b47d6;
+  --nova-pink: #ffdde8;
+  --nova-pink-ink: #b43a6a;
+  --nova-butter: #fff0b8;
+  --nova-butter-ink: #8a6100;
+  --nova-mint: #ddf5e8;
+  --nova-mint-ink: #1f7a52;
+  --nova-sky: #dceeff;
+  --nova-sky-ink: #2363a8;
+  --nova-peach: #ffe2d0;
+  --nova-peach-ink: #b0531c;
+
+  --nova-shadow: 0 1px 2px rgb(41 40 58 / 0.04);
+  --nova-shadow-lg: 0 18px 40px -12px rgb(91 71 214 / 0.22), 0 4px 10px -4px rgb(41 40 58 / 0.08);
+  --nova-shadow-float: 0 10px 24px -10px rgb(116 98 240 / 0.35);
+  --nova-chart-1: #7462f0;
+  --nova-chart-2: #2f9e6c;
+  --nova-chart-3: #e39b2d;
+  --nova-chart-grid: #f0ebe3;
   color-scheme: light;
 }
 
 .dark {
-  --nova-bg: #0c0e12;
-  --nova-surface: #13161c;
-  --nova-surface-2: #1a1e26;
-  --nova-surface-hover: #1c2029;
-  --nova-fg: #e9ebf0;
-  --nova-fg-muted: #aeb4c0;
-  --nova-fg-subtle: #858d9b;
-  --nova-border: #232833;
-  --nova-border-strong: #2e3441;
-  --nova-accent: #8390f6;
-  --nova-accent-hover: #9aa4f8;
-  --nova-accent-soft: #1d2140;
-  --nova-accent-fg: #0c0e12;
-  --nova-success: #52c095;
-  --nova-success-soft: #122820;
-  --nova-warning: #e3ae55;
-  --nova-warning-soft: #2a2113;
-  --nova-danger: #ee8a7e;
-  --nova-danger-soft: #2d1714;
-  --nova-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
-  --nova-shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.05);
-  --nova-chart-1: #8390f6;
-  --nova-chart-2: #52c095;
-  --nova-chart-3: #e3ae55;
-  --nova-chart-grid: #20242d;
+  --nova-bg: #17151f;
+  --nova-surface: #211e2c;
+  --nova-surface-2: #282434;
+  --nova-surface-hover: #2c2740;
+  --nova-fg: #f3f0fa;
+  --nova-fg-muted: #c4bfd6;
+  --nova-fg-subtle: #a8a2bd;
+  --nova-fg-faint: #8a849f;
+  --nova-border: #2f2a3d;
+  --nova-border-strong: #3b3550;
+  --nova-accent: #a596ff;
+  --nova-accent-hover: #b6aaff;
+  --nova-accent-soft: #2f2852;
+  --nova-accent-fg: #17151f;
+  --nova-success: #6fd3a2;
+  --nova-success-soft: #1a3328;
+  --nova-warning: #f0c35e;
+  --nova-warning-soft: #352b15;
+  --nova-danger: #ff8f9f;
+  --nova-danger-soft: #3a1c24;
+
+  --nova-lavender: #2e2753;
+  --nova-lavender-ink: #c5baff;
+  --nova-pink: #3d2333;
+  --nova-pink-ink: #ffb1cc;
+  --nova-butter: #3a3219;
+  --nova-butter-ink: #f6d878;
+  --nova-mint: #1c3529;
+  --nova-mint-ink: #8fe0b6;
+  --nova-sky: #1c2c40;
+  --nova-sky-ink: #9fcbff;
+  --nova-peach: #3d2a20;
+  --nova-peach-ink: #ffbb92;
+
+  --nova-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  --nova-shadow-lg: 0 20px 44px -12px rgb(0 0 0 / 0.65), 0 0 0 1px rgb(255 255 255 / 0.05);
+  --nova-shadow-float: 0 10px 28px -10px rgb(0 0 0 / 0.6);
+  --nova-chart-1: #a596ff;
+  --nova-chart-2: #6fd3a2;
+  --nova-chart-3: #f0c35e;
+  --nova-chart-grid: #2c2838;
   color-scheme: dark;
 }
 
 @theme {
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Nunito Variable', 'Plus Jakarta Sans Variable', ui-rounded, system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
 
   --color-bg: var(--nova-bg);
@@ -76,6 +110,7 @@
   --color-fg: var(--nova-fg);
   --color-fg-muted: var(--nova-fg-muted);
   --color-fg-subtle: var(--nova-fg-subtle);
+  --color-fg-faint: var(--nova-fg-faint);
   --color-border: var(--nova-border);
   --color-border-strong: var(--nova-border-strong);
   --color-accent: var(--nova-accent);
@@ -89,28 +124,77 @@
   --color-danger: var(--nova-danger);
   --color-danger-soft: var(--nova-danger-soft);
 
+  --color-lavender: var(--nova-lavender);
+  --color-lavender-ink: var(--nova-lavender-ink);
+  --color-pink: var(--nova-pink);
+  --color-pink-ink: var(--nova-pink-ink);
+  --color-butter: var(--nova-butter);
+  --color-butter-ink: var(--nova-butter-ink);
+  --color-mint: var(--nova-mint);
+  --color-mint-ink: var(--nova-mint-ink);
+  --color-sky: var(--nova-sky);
+  --color-sky-ink: var(--nova-sky-ink);
+  --color-peach: var(--nova-peach);
+  --color-peach-ink: var(--nova-peach-ink);
+
   --shadow-card: var(--nova-shadow);
   --shadow-pop: var(--nova-shadow-lg);
-  --radius-card: 0.75rem;
+  --shadow-float: var(--nova-shadow-float);
+  --radius-control: 0.75rem;
+  --radius-card: 1.25rem;
+  --radius-hero: 1.75rem;
 
-  --text-2xs: 0.6875rem;
-  --text-2xs--line-height: 1rem;
+  /* Type scale: 12 / 13 / 15 / 17 / 20 / 26 / 34 / 44 */
+  --text-2xs: 0.75rem;
+  --text-2xs--line-height: 1.1rem;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.2rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.45rem;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.6rem;
+
+  --ease-bouncy: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-float: nova-float 4.5s ease-in-out infinite;
+  --animate-blink: nova-blink 5s infinite;
+  --animate-pulse-soft: nova-pulse 1.8s ease-in-out infinite;
+
+  @keyframes nova-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  @keyframes nova-blink {
+    0%, 92%, 100% { transform: scaleY(1); }
+    95% { transform: scaleY(0.1); }
+  }
+  @keyframes nova-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.55; transform: scale(0.85); }
+  }
 }
 
 @layer base {
   html {
-    font-feature-settings: 'cv11', 'ss01';
     -webkit-font-smoothing: antialiased;
   }
   body {
     @apply bg-bg font-sans text-sm text-fg;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
   }
   :focus-visible {
     outline: 2px solid var(--nova-accent);
     outline-offset: 2px;
   }
   ::selection {
-    background: var(--nova-accent-soft);
+    background: var(--nova-lavender);
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
   }
 }
 
@@ -119,6 +203,7 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

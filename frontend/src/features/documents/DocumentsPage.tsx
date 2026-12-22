@@ -138,7 +138,7 @@ export function DocumentsPage() {
         className={clsx('mt-5 flex flex-col items-center justify-center rounded-card border-2 border-dashed px-6 py-8 text-center transition-colors', dragging ? 'border-accent bg-accent-soft/40' : 'border-border bg-surface')}
       >
         <Upload className="size-5 text-fg-subtle" aria-hidden />
-        <p className="mt-2 text-[13px] text-fg">{uploading.length ? `Uploading ${uploading.join(', ')}…` : 'Drop files here, or'}</p>
+        <p className="mt-2 text-xs text-fg">{uploading.length ? `Uploading ${uploading.join(', ')}…` : 'Drop files here, or'}</p>
         <input ref={fileRef} id="doc-file" aria-label="Upload documents" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.txt,.csv" className="sr-only" onChange={(e) => e.target.files && upload(e.target.files)} />
         {!uploading.length && (
           <Button className="mt-2" onClick={() => fileRef.current?.click()}>
@@ -218,7 +218,7 @@ export function DocumentsPage() {
                       <Icon className="size-4 text-fg-subtle" aria-hidden />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-medium text-fg">{d.filename}</p>
+                      <p className="truncate text-xs font-medium text-fg">{d.filename}</p>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-2xs text-fg-subtle">
                         <Badge tone="accent">{typeLabel(d.documentType)}</Badge>
                         <Badge tone={st.tone}>{st.label}</Badge>
@@ -253,7 +253,7 @@ export function DocumentsPage() {
       {preview && (
         <Card className="mt-5">
           <div className="flex items-center justify-between border-b border-border px-5 py-3">
-            <h2 className="truncate text-[13px] font-semibold">Extracted text · {preview.doc.filename}</h2>
+            <h2 className="truncate text-xs font-semibold">Extracted text · {preview.doc.filename}</h2>
             <IconButton icon={X} label="Close preview" onClick={() => setPreview(null)} />
           </div>
           <pre className="max-h-96 overflow-auto px-5 py-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-fg-muted">{preview.text || 'No text was extracted.'}</pre>

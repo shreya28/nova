@@ -169,7 +169,7 @@ export function AutomationsPage() {
                 onClick={() => setEditing({ draft: t.draft })}
                 className="rounded-lg border border-border p-3 text-left transition-colors hover:border-border-strong hover:bg-surface-hover"
               >
-                <p className="text-[13px] font-medium">{t.label}</p>
+                <p className="text-xs font-medium">{t.label}</p>
                 <p className="mt-0.5 text-xs text-fg-subtle">{t.description}</p>
               </button>
             ))}
@@ -213,7 +213,7 @@ function Approvals({ items, onDone }: { items: AutomationExecution[]; onDone: ()
         {items.map((e) => (
           <li key={e.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-medium">{String(e.planned?.title ?? 'Run automation')}</p>
+              <p className="text-xs font-medium">{String(e.planned?.title ?? 'Run automation')}</p>
               <p className="text-xs text-fg-subtle">
                 From “{e.automationName}” · {formatDate(e.startedAt)} {formatTime(e.startedAt)}
                 {e.planned?.dueAt ? ` · due ${formatDate(String(e.planned.dueAt))}` : ''}
@@ -275,7 +275,7 @@ function AutomationRow({ a, onChanged, onEdit }: { a: Automation; onChanged: () 
                 </Badge>
               )}
             </div>
-            <p className="mt-1 text-[13px] text-fg-muted">
+            <p className="mt-1 text-xs text-fg-muted">
               <span className="font-medium text-fg">When</span> {describeTrigger(a).toLowerCase()}
               {a.conditions.length > 0 && ` and ${a.conditions.map((c) => `${c.field} ${opLabels[c.op]} ${String(c.value)}`).join(' and ')}`}
               <span className="font-medium text-fg"> then</span> {actionLabels[a.actionType].toLowerCase()}
@@ -302,7 +302,7 @@ function AutomationRow({ a, onChanged, onEdit }: { a: Automation; onChanged: () 
           </div>
         </div>
         {confirmDelete && (
-          <div className="flex flex-wrap items-center gap-2 border-t border-border bg-danger/5 px-4 py-3 text-[13px]">
+          <div className="flex flex-wrap items-center gap-2 border-t border-border bg-danger/5 px-4 py-3 text-xs">
             <span className="flex-1">Delete “{a.name}” and its history? This can’t be undone.</span>
             <Button size="sm" variant="danger" disabled={busy} onClick={() => act(() => api.delete(`/automations/${a.id}`))}>
               Delete
@@ -407,7 +407,7 @@ function Editor({ id, initial, catalog, onCancel, onSaved }: { id?: string; init
         </div>
 
         <fieldset className="space-y-2">
-          <legend className="text-[13px] font-medium">Only if (optional)</legend>
+          <legend className="text-xs font-medium">Only if (optional)</legend>
           {d.conditions.map((c, i) => {
             const type = fields[c.field] ?? 'TEXT'
             const update = (patch: Partial<Condition>) => set({ conditions: d.conditions.map((x, j) => (j === i ? { ...x, ...patch } : x)) })
@@ -501,7 +501,7 @@ function Editor({ id, initial, catalog, onCancel, onSaved }: { id?: string; init
           </div>
         )}
 
-        <label className="flex items-start gap-2.5 text-[13px]">
+        <label className="flex items-start gap-2.5 text-xs">
           <input type="checkbox" className="mt-0.5" checked={d.approvalMode === 'ASK'} onChange={(e) => set({ approvalMode: e.target.checked ? 'ASK' : 'AUTO' })} />
           <span>
             Ask me before each run

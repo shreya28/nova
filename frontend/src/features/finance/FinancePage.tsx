@@ -51,7 +51,7 @@ export function FinancePage() {
             aria-selected={tab === t.id}
             aria-controls={`panel-${t.id}`}
             onClick={() => setTab(t.id)}
-            className={clsx('-mb-px border-b-2 px-3 py-2 text-[13px] font-medium whitespace-nowrap transition-colors', tab === t.id ? 'border-accent text-fg' : 'border-transparent text-fg-subtle hover:text-fg')}
+            className={clsx('-mb-px border-b-2 px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors', tab === t.id ? 'border-accent text-fg' : 'border-transparent text-fg-subtle hover:text-fg')}
           >
             {t.label}
           </button>
@@ -276,7 +276,7 @@ function Transactions({ today }: { today: string }) {
           </Card>
         ) : (
           <Card className="overflow-x-auto">
-            <table className="w-full text-left text-[13px]">
+            <table className="w-full text-left text-xs">
               <caption className="sr-only">Transactions</caption>
               <thead className="border-b border-border text-2xs uppercase tracking-wide text-fg-subtle">
                 <tr>
@@ -449,14 +449,14 @@ function Bills({ today }: { today: string }) {
               {sorted.map((b) => (
                 <li key={b.id} className="group flex flex-wrap items-center gap-3 px-4 py-3">
                   <div className="min-w-0 flex-1">
-                    <p className={clsx('text-[13px] font-medium', b.status === 'PAID' ? 'text-fg-subtle' : 'text-fg')}>{b.provider}</p>
+                    <p className={clsx('text-xs font-medium', b.status === 'PAID' ? 'text-fg-subtle' : 'text-fg')}>{b.provider}</p>
                     <p className="text-2xs text-fg-subtle">
                       {b.status === 'PAID' ? `Paid ${b.paidOn ? formatLocalDate(b.paidOn) : ''}` : `Due ${formatLocalDate(b.dueOn)}`}
                       {b.billingPeriod && ` · ${b.billingPeriod}`}
                     </p>
                   </div>
                   {b.overdue && <Badge tone="danger">Overdue</Badge>}
-                  <span className="text-[13px] font-medium tabular-nums">{formatINR(b.amountMinor)}</span>
+                  <span className="text-xs font-medium tabular-nums">{formatINR(b.amountMinor)}</span>
                   {b.status === 'DUE' ? (
                     <Button size="sm" icon={CheckCircle2} onClick={() => setPaid(b, true)} title="Record that you paid this bill yourself">
                       I’ve paid
@@ -619,12 +619,12 @@ function Subscriptions({ today }: { today: string }) {
               {subs.data.map((s) => (
                 <li key={s.id} className="group flex items-center gap-3 px-4 py-3">
                   <div className="min-w-0 flex-1">
-                    <p className={clsx('text-[13px] font-medium', s.status === 'CANCELLED' ? 'text-fg-subtle line-through' : 'text-fg')}>{s.name}</p>
+                    <p className={clsx('text-xs font-medium', s.status === 'CANCELLED' ? 'text-fg-subtle line-through' : 'text-fg')}>{s.name}</p>
                     <p className="text-2xs text-fg-subtle">
                       {s.status === 'CANCELLED' ? 'Cancelled (in NOVA only — cancel with the provider too)' : `Next charge ${formatLocalDate(s.nextChargeOn)}`} · {s.cadence.toLowerCase()}
                     </p>
                   </div>
-                  <span className="text-[13px] font-medium tabular-nums">{formatINR(s.amountMinor)}</span>
+                  <span className="text-xs font-medium tabular-nums">{formatINR(s.amountMinor)}</span>
                   {s.status === 'ACTIVE' && (
                     <Button size="sm" variant="ghost" onClick={() => act(s, 'cancel')}>
                       Mark cancelled
@@ -726,8 +726,8 @@ function Budgets() {
             <ul className="divide-y divide-border">
               {budgets.data.map((b) => (
                 <li key={b.id} className="group flex items-center gap-3 px-4 py-3">
-                  <span className="flex-1 text-[13px] font-medium">{b.category}</span>
-                  <span className="text-[13px] tabular-nums text-fg-muted">{formatINR(b.limitMinor, { whole: true })} / month</span>
+                  <span className="flex-1 text-xs font-medium">{b.category}</span>
+                  <span className="text-xs tabular-nums text-fg-muted">{formatINR(b.limitMinor, { whole: true })} / month</span>
                   <IconButton icon={Trash2} label={`Remove ${b.category} budget`} onClick={() => remove(b)} className="opacity-60 group-hover:opacity-100 focus:opacity-100" />
                 </li>
               ))}

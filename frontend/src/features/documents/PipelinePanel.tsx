@@ -148,7 +148,7 @@ function ReviewItem({ issue, onDone }: { issue: ExtractionIssue; onDone: () => v
 
   return (
     <li className="px-5 py-4">
-      <p className="text-[13px] font-medium text-fg">{issue.documentName ?? 'A deleted document'}</p>
+      <p className="text-xs font-medium text-fg">{issue.documentName ?? 'A deleted document'}</p>
       <ul className="mt-1 list-disc space-y-0.5 pl-5 text-2xs text-fg-muted">
         {issue.reasons.map((r) => (
           <li key={r.code}>{r.message}</li>
@@ -221,7 +221,7 @@ function Health({ overview, onRefresh }: { overview: ApiState<PipelineOverview>;
       ) : overview.error ? (
         <ErrorState description={errorMessage(overview.error)} onRetry={overview.reload} />
       ) : d && d.runs === 0 ? (
-        <p className="px-5 pb-5 text-[13px] text-fg-muted">No runs yet. Upload a bill (PDF or text) and NOVA will try to record it for you.</p>
+        <p className="px-5 pb-5 text-xs text-fg-muted">No runs yet. Upload a bill (PDF or text) and NOVA will try to record it for you.</p>
       ) : d ? (
         <div className="px-5 pb-5">
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -253,7 +253,7 @@ function Health({ overview, onRefresh }: { overview: ApiState<PipelineOverview>;
             {d.recent.map((r) => (
               <li key={r.id} className="py-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-fg">{r.documentName ?? 'A deleted document'}</span>
+                  <span className="min-w-0 flex-1 truncate text-xs font-medium text-fg">{r.documentName ?? 'A deleted document'}</span>
                   <Badge tone={outcomeInfo[r.outcome].tone}>{outcomeInfo[r.outcome].label}</Badge>
                   <span className="text-2xs text-fg-subtle">
                     {triggerLabel[r.trigger]} · {formatDate(r.startedAt, user.timezone, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}

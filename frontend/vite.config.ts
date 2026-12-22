@@ -3,13 +3,17 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+// Dev proxy target: the dev backend by default; NOVA_API_TARGET=http://localhost:8088 uses the production-style stack.
+const apiTarget = process.env.NOVA_API_TARGET ?? 'http://localhost:8080'
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
     proxy: {
-      '/api': 'http://localhost:8080',
-      '/ws': { target: 'ws://localhost:8080', ws: true },
+      // Present the target's own origin so its CORS check accepts proxied dev requests.
+      '/api': { target: apiTarget, headers: { origin: apiTarget } },
+      '/ws': { target: apiTarget.replace(/^http/, 'ws'), ws: true },
     },
   },
   test: {

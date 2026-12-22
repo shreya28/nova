@@ -44,7 +44,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         </div>
         <div className="rounded-card border border-border bg-surface p-6 shadow-card">
           <h1 className="text-lg font-semibold tracking-tight">{isRegister ? 'Create your account' : 'Sign in to NOVA'}</h1>
-          <p className="mt-1 text-[13px] text-fg-subtle">
+          <p className="mt-1 text-xs text-fg-subtle">
             {isRegister ? 'Your data stays in your own NOVA instance.' : 'Welcome back. Pick up where you left off.'}
           </p>
           <form className="mt-5 space-y-3.5" onSubmit={submit} noValidate>
@@ -74,7 +74,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             </Button>
           </form>
         </div>
-        <p className="mt-5 text-center text-[13px] text-fg-subtle">
+        <p className="mt-5 text-center text-xs text-fg-subtle">
           {isRegister ? 'Already have an account? ' : 'New to NOVA? '}
           <Link to={isRegister ? '/login' : '/register'} state={location.state} className="font-medium text-accent hover:underline">
             {isRegister ? 'Sign in' : 'Create an account'}

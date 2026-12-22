@@ -24,7 +24,7 @@ function NavEntry({ item, collapsed, onNavigate }: { item: NavItem; collapsed: b
         title={collapsed ? item.label : undefined}
         className={({ isActive }) =>
           clsx(
-            'group flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] transition-colors',
+            'group flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-xs transition-colors',
             collapsed && 'justify-center px-0',
             isActive ? 'bg-surface text-fg font-medium shadow-card ring-1 ring-border' : 'text-fg-muted hover:bg-surface-hover hover:text-fg',
           )
@@ -96,7 +96,7 @@ export function Sidebar({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobil
             <Avatar name={user.displayName} />
             {!isCollapsed && (
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] font-medium text-fg">{user.displayName}</p>
+                <p className="truncate text-xs font-medium text-fg">{user.displayName}</p>
                 <p className="truncate text-2xs text-fg-subtle">{user.email}</p>
               </div>
             )}
