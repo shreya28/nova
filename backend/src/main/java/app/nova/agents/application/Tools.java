@@ -1,5 +1,6 @@
 package app.nova.agents.application;
 
+import app.nova.shared.Inr;
 import app.nova.agents.domain.AgentTypes.Permission;
 import app.nova.calendar.application.CalendarService;
 import app.nova.calendar.domain.CalendarEvent;
@@ -8,6 +9,9 @@ import app.nova.finance.domain.Bill;
 import app.nova.finance.domain.Subscription;
 import app.nova.intelligence.application.KnowledgeSearch;
 import app.nova.intelligence.domain.MemoryItem;
+import app.nova.insights.application.InsightViews;
+import app.nova.insights.application.InsightsService;
+import app.nova.insights.application.WellnessService;
 import app.nova.tasks.application.TaskService;
 import app.nova.tasks.domain.Task;
 import java.time.Duration;
@@ -83,10 +87,15 @@ public class Tools {
         spec("tasks.list", "tasks", Permission.READ, "{status?: OPEN|DONE, dueBefore?: date}", "list tasks");
         spec("tasks.create", "tasks", Permission.WRITE, "{title, dueAt?: datetime, priority?: 1-4 (1 is highest)}", "propose a new task");
         spec("tasks.complete", "tasks", Permission.WRITE, "{title}", "propose marking an open task done");
-        spec("finance.summary", "finance", Permission.READ, "{month?: YYYY-MM}", "income, spending by category, budgets");
+        spec("finance.summary", "finance", Permission.READ, "{month?: YYYY-MM}", "money already received and spent in a month so far, by category, and budgets (past figures, not a prediction)");
         spec("finance.bills", "finance", Permission.READ, "{status?: DUE|PAID}", "list bills");
         spec("finance.subscriptions", "finance", Permission.READ, "{}", "list active subscriptions");
         spec("documents.search", "documents", Permission.READ, "{query}", "search the user's uploaded documents (bills, receipts, statements, letters)");
+        spec("insights.forecast", "predictive", Permission.READ, "{}", "predict how much the user WILL spend in total by the end of this month (questions like \"how much will I spend\"), with a range");
+        spec("insights.anomalies", "predictive", Permission.READ, "{}", "find unusual expenses in the last 60 days");
+        spec("insights.whatIf", "predictive", Permission.READ, "{category, changePercent: number (-50 means spend half as much)}", "estimate savings or extra cost from changing spending in one category");
+        spec("wellness.workload", "wellness", Permission.READ, "{from?: date, to?: date}", "compare tasks due and meetings with free time, day by day");
+        spec("wellness.patterns", "wellness", Permission.READ, "{}", "when the user usually gets tasks done, and how often on time");
         spec("memory.search", "orchestrator", Permission.READ, "{query}", "search personal facts the user told NOVA to remember (preferences, people, routines)");
     }
 
@@ -94,12 +103,17 @@ public class Tools {
     private final TaskService tasks;
     private final FinanceService finance;
     private final KnowledgeSearch knowledge;
+    private final InsightsService insights;
+    private final WellnessService wellness;
 
-    public Tools(CalendarService calendar, TaskService tasks, FinanceService finance, KnowledgeSearch knowledge) {
+    public Tools(CalendarService calendar, TaskService tasks, FinanceService finance, KnowledgeSearch knowledge,
+                 InsightsService insights, WellnessService wellness) {
         this.calendar = calendar;
         this.tasks = tasks;
         this.finance = finance;
         this.knowledge = knowledge;
+        this.insights = insights;
+        this.wellness = wellness;
     }
 
     public static Optional<Spec> spec(String name) {
@@ -126,6 +140,11 @@ public class Tools {
             case "finance.subscriptions" -> subscriptions(ctx);
             case "documents.search" -> searchDocuments(ctx, a);
             case "memory.search" -> searchMemory(ctx, a);
+            case "insights.forecast" -> forecast(ctx);
+            case "insights.anomalies" -> anomalies(ctx);
+            case "insights.whatIf" -> whatIf(ctx, a);
+            case "wellness.workload" -> workload(ctx, a);
+            case "wellness.patterns" -> patterns(ctx);
             default -> throw new ToolException("Unknown tool " + name + ".");
         };
     }
@@ -342,6 +361,83 @@ public class Tools {
                 .append(" ").append(s.getCadence().name().toLowerCase(Locale.ROOT)).append(s.getNextChargeOn() != null ? ", next charge " + dayOf(today, s.getNextChargeOn()) : ""));
         more(sb, list.size());
         return new Read(sb.toString());
+    }
+
+    // ---- predictive and wellness
+
+    private Read forecast(Ctx ctx) {
+        InsightViews.ForecastView f = insights.forecast(ctx.userId());
+        String how = f.method() == InsightViews.Method.RULES ? " (simple projection from this month's daily rate)" : "";
+        String month;
+        try {
+            month = YearMonth.parse(f.month()).format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH));
+        } catch (java.time.format.DateTimeParseException e) {
+            month = "this month";
+        }
+        StringBuilder sb = new StringBuilder("Spending forecast for " + month
+                + how + ": about " + Inr.format(f.forecastMinor()));
+        if (f.highMinor() > f.lowMinor()) sb.append(" (likely between ").append(Inr.format(f.lowMinor())).append(" and ").append(Inr.format(f.highMinor())).append(")");
+        sb.append(". Spent so far: ").append(Inr.format(f.spentMinor())).append(".");
+        if (f.method() == InsightViews.Method.ML && f.backtestMape() != null) sb.append(" On past months this method was off by ").append(Math.round(f.backtestMape() * 100)).append("% on average.");
+        return new Read(sb.toString());
+    }
+
+    private Read anomalies(Ctx ctx) {
+        InsightViews.AnomalyReport r = insights.anomalies(ctx.userId());
+        if (r.items().isEmpty()) {
+            return new Read("No unusual expenses in the last 60 days." + (r.method() == InsightViews.Method.RULES ? " " + r.note() : ""));
+        }
+        StringBuilder sb = new StringBuilder(count(r.items().size(), "unusual expense") + " in the last 60 days"
+                + (r.method() == InsightViews.Method.RULES ? " (simple rule: at least 3× the usual amount for the category)" : "") + ":");
+        r.items().stream().limit(MAX_LISTED).forEach(x -> sb.append("\n- ").append(x.date().format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)))
+                .append(", ").append(x.description()).append(": ").append(x.why()));
+        more(sb, r.items().size());
+        return new Read(sb.toString());
+    }
+
+    private Read whatIf(Ctx ctx, JsonNode a) {
+        String category = str(a, "category", true, 40);
+        JsonNode v = a.path("changePercent");
+        int pct;
+        if (v.isNumber() && Math.abs(v.asDouble()) <= 1000) pct = (int) Math.round(v.asDouble());
+        else if (v.isString() && v.asString().strip().replace("%", "").matches("[+-]?\\d{1,3}")) pct = Integer.parseInt(v.asString().strip().replace("%", "").replace("+", ""));
+        else throw new ToolException("“changePercent” must be a number such as -20.");
+        try {
+            InsightViews.WhatIf w = insights.whatIf(ctx.userId(), category, pct);
+            long m = w.monthlyDifferenceMinor();
+            String direction = m < 0 ? "save about " + Inr.format(-m) + " a month (" + Inr.format(-w.yearlyDifferenceMinor()) + " a year)"
+                    : m > 0 ? "spend about " + Inr.format(m) + " more a month (" + Inr.format(w.yearlyDifferenceMinor()) + " a year)" : "change nothing";
+            return new Read("You spent on average " + Inr.format(w.averageMonthlyMinor()) + " a month on " + w.category()
+                    + " (averaged over " + count(w.months(), "complete month") + " with spending, out of the last 3). Changing that by " + (pct > 0 ? "+" : "") + pct + "% would " + direction + ".");
+        } catch (IllegalArgumentException e) {
+            throw new ToolException(e.getMessage());
+        }
+    }
+
+    private Read workload(Ctx ctx, JsonNode a) {
+        When from = when(ctx, a, "from", false);
+        When to = when(ctx, a, "to", false);
+        try {
+            InsightViews.Workload w = wellness.workload(ctx.userId(), from == null ? null : from.date(), to == null ? null : to.date());
+            StringBuilder sb = new StringBuilder("Workload " + day(ctx, w.from().atStartOfDay(ctx.zone()).toInstant()) + " to "
+                    + day(ctx, w.to().atStartOfDay(ctx.zone()).toInstant()) + ". " + w.note());
+            if (w.overdueTasks() > 0) sb.append(" ").append(count(w.overdueTasks(), "task")).append(" overdue.");
+            for (InsightViews.WorkloadDay d : w.days()) {
+                if (d.tasksDue() == 0 && d.eventMinutes() == 0 && !d.overloaded()) continue;
+                sb.append("\n- ").append(day(ctx, d.date().atStartOfDay(ctx.zone()).toInstant())).append(": ")
+                        .append(count(d.tasksDue(), "task")).append(" due (").append(d.estimatedTaskMinutes()).append(" min estimated), ")
+                        .append(d.eventMinutes()).append(" min of events, ").append(d.freeMinutes()).append(" min free")
+                        .append(d.lateEvents() > 0 ? ", " + count(d.lateEvents(), "late event") : "").append(d.overloaded() ? " (overloaded)" : "");
+            }
+            return new Read(sb.toString());
+        } catch (IllegalArgumentException e) {
+            throw new ToolException(e.getMessage());
+        }
+    }
+
+    private Read patterns(Ctx ctx) {
+        InsightViews.Patterns p = wellness.patterns(ctx.userId());
+        return new Read(p.note() + " (" + count(p.completedLast90Days(), "task") + " completed in the last 90 days.)");
     }
 
     // ---- knowledge

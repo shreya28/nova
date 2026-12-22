@@ -1,5 +1,6 @@
 package app.nova.agents.application;
 
+import tools.jackson.databind.node.JsonNodeFactory;
 import app.nova.agents.application.AgentViews.ApprovalView;
 import app.nova.agents.application.AgentViews.RunView;
 import app.nova.agents.application.AgentViews.StepView;
@@ -86,6 +87,34 @@ public class AgentService {
         return g;
     }
 
+    private static final java.util.regex.Pattern FUTURE_SPEND = java.util.regex.Pattern.compile(
+            "\\b(will|going to|gonna|likely to|expect(ed)? to)\\b.{0,30}\\bspend|\\bforecast|\\bproject(ed|ion)\\b|\\bby (the )?end of (the |this )?month",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /**
+     * The small planner model answers "how much will I spend?" with this month's actuals, which then read as a
+     * prediction. A question about future spending gets the forecast instead (when the Predictive agent is on).
+     */
+    public static List<Planner.PlannedStep> preferForecast(String goal, List<Planner.PlannedStep> plan, List<Tools.Spec> offered, String currentMonth) {
+        if (!FUTURE_SPEND.matcher(goal).find()) return plan;
+        if (offered.stream().noneMatch(t -> t.name().equals("insights.forecast"))) return plan;
+        if (plan.stream().anyMatch(p -> p.tool().equals("insights.forecast"))) return plan;
+        boolean swapped = false;
+        List<Planner.PlannedStep> out = new ArrayList<>();
+        for (Planner.PlannedStep p : plan) {
+            String month = p.args() == null ? "" : p.args().path("month").asString("");
+            boolean thisMonth = month.isEmpty() || month.equals(currentMonth);
+            if (!swapped && p.tool().equals("finance.summary") && thisMonth) {
+                out.add(new Planner.PlannedStep("insights.forecast", JsonNodeFactory.instance.objectNode(),
+                        "the question is about future spending"));
+                swapped = true;
+            } else {
+                out.add(p);
+            }
+        }
+        return out;
+    }
+
     public RunView run(UUID userId, String goal, Listener l) {
         Instant start = clock.instant();
         ZoneId zone = users.zoneOf(userId);
@@ -100,6 +129,10 @@ public class AgentService {
         List<Planner.PlannedStep> plan;
         try {
             plan = planner.plan(goal, offered, start.atZone(zone));
+            // The small model sometimes repeats a step; reading the same thing twice adds nothing.
+            var seen = new java.util.HashSet<String>();
+            plan = plan.stream().filter(p -> seen.add(p.tool() + "|" + (p.args() == null ? "" : p.args().toString()))).toList();
+            plan = preferForecast(goal, plan, offered, java.time.YearMonth.from(start.atZone(zone)).toString());
         } catch (LocalModel.Unavailable | Planner.PlanException e) {
             return finish(userId, runId, RunStatus.FAILED, null, e.getMessage(), 0, 0);
         }

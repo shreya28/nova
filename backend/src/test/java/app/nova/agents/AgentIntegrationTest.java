@@ -302,14 +302,14 @@ class AgentIntegrationTest extends IntegrationTest {
         assertThat(agents).hasSize(8);
         List<String> live = new ArrayList<>();
         agents.forEach(a -> { if (a.get("live").asBoolean()) live.add(a.get("key").asString()); });
-        assertThat(live).containsExactly("orchestrator", "schedule", "tasks", "finance", "documents");
+        assertThat(live).containsExactly("orchestrator", "schedule", "tasks", "finance", "documents", "predictive", "wellness");
         assertThat(agents.get(3).get("tools").get(0).get("permission").asString()).isEqualTo("READ");
 
         var off = c.patch("/api/v1/agents/schedule", "{\"enabled\":false}");
         assertThat(off.status()).isEqualTo(200);
         assertThat(off.json().get("enabled").asBoolean()).isFalse();
         assertThat(c.patch("/api/v1/agents/orchestrator", "{\"enabled\":false}").status()).isEqualTo(400);
-        assertThat(c.patch("/api/v1/agents/predictive", "{\"enabled\":true}").status()).isEqualTo(400);
+        assertThat(c.patch("/api/v1/agents/notification", "{\"enabled\":true}").status()).isEqualTo(400);
         assertThat(c.patch("/api/v1/agents/nope", "{\"enabled\":true}").status()).isEqualTo(404);
 
         Run r = run(c, "What's on tomorrow?", plan("calendar.list", Map.of("from", tomorrow().toString())));

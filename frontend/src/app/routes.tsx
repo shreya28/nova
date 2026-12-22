@@ -1,3 +1,4 @@
+import { InsightsPage } from '../features/insights/InsightsPage'
 import type { ReactNode } from 'react'
 import type { RouteObject } from 'react-router'
 import { AppShell } from '../components/layout/AppShell'
@@ -27,6 +28,7 @@ const livePages: Record<string, ReactNode> = {
   '/assistant': <AssistantPage />,
   '/memory': <MemoryPage />,
   '/agents': <AgentsPage />,
+  '/insights': <InsightsPage />,
 }
 
 export const routes: RouteObject[] = [

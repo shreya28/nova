@@ -89,6 +89,11 @@ nova:
     partitions: 3
     relay-batch-size: 100
     published-retention: 7d
+  ml:
+    # Internal ML service (Phase 7). Without a token ML is off and NOVA uses labelled rules instead.
+    url: ${NOVA_ML_URL:http://127.0.0.1:8090}
+    token: ${NOVA_ML_TOKEN:}
+    timeout: 15s
   storage:
     # Uploaded files live on local disk, outside the database and outside git.
     documents-dir: ${NOVA_DOCUMENTS_DIR:./data/documents}

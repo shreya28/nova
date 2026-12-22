@@ -1,11 +1,11 @@
 import clsx from 'clsx'
-import { CheckCircle2, CheckSquare, Circle, Clock, Lock, Plus, Repeat, Search, Trash2 } from 'lucide-react'
+import { CheckCircle2, CheckSquare, Circle, Clock, Lock, Plus, Repeat, Search, Sparkles, Trash2 } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useSession } from '../../app/session'
 import { Badge, Button, Card, EmptyState, ErrorState, Field, IconButton, InlineAlert, Input, LoadingCard, PageHeader, Select, Textarea } from '../../components/ui/primitives'
 import { api, errorMessage } from '../../lib/api'
 import { formatDate, formatTime, isoToZoned, relativeDue, zonedToIso } from '../../lib/format'
-import type { Page, Task, TaskDraft } from '../../lib/types'
+import type { Page, Task, TaskDraft, TaskSuggestion } from '../../lib/types'
 import { useApi } from '../../lib/useApi'
 
 type Filter = 'open' | 'done' | 'all'
@@ -249,7 +249,28 @@ function TaskEditor({ task, timezone, onSaved, onCancel }: { task: Task; timezon
   const [recurrence, setRecurrence] = useState(task.recurrenceRule ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
+  const [suggestion, setSuggestion] = useState<TaskSuggestion>()
+  const [suggesting, setSuggesting] = useState(false)
   const id = task.id.slice(-8)
+
+  async function suggest() {
+    setSuggesting(true)
+    setError(undefined)
+    try {
+      const dueAt = dueDate ? zonedToIso(dueDate, dueTime || '18:00', timezone) : undefined
+      setSuggestion(await api.post<TaskSuggestion>('/insights/task-suggestion', { title: title.trim(), dueAt }))
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setSuggesting(false)
+    }
+  }
+
+  function applySuggestion(s: TaskSuggestion) {
+    if (s.priority) setPriority(String(s.priority))
+    if (s.minutes) setEstimate(String(s.minutes))
+    setSuggestion(undefined)
+  }
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -296,6 +317,44 @@ function TaskEditor({ task, timezone, onSaved, onCancel }: { task: Task; timezon
         <Field label="Estimate (min)" htmlFor={`est-${id}`}>
           <Input id={`est-${id}`} type="number" min={1} max={10080} value={estimate} onChange={(e) => setEstimate(e.target.value)} />
         </Field>
+      </div>
+      <div className="flex flex-wrap items-start gap-2">
+        <Button size="sm" icon={Sparkles} onClick={suggest} disabled={suggesting || !title.trim()}>
+          {suggesting ? 'Suggesting…' : 'Suggest priority and time'}
+        </Button>
+        {suggestion && (
+          <div className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-xs" role="status">
+            {suggestion.priority == null && suggestion.minutes == null ? (
+              <p className="text-fg-muted">No suggestion yet. {suggestion.priorityWhy ?? suggestion.minutesWhy ?? 'Add a few more tasks with priorities and estimates first.'}</p>
+            ) : (
+              <>
+                <p className="font-medium text-fg">
+                  {[suggestion.priority && `${priorities[suggestion.priority].label} priority`, suggestion.minutes && `about ${suggestion.minutes} min`].filter(Boolean).join(' · ')}
+                </p>
+                <ul className="mt-1 space-y-0.5 text-fg-muted">
+                  {suggestion.priority != null && (
+                    <li>
+                      <Badge tone={suggestion.priorityMethod === 'ML' ? 'accent' : 'neutral'}>{suggestion.priorityMethod === 'ML' ? 'Learned' : 'Rule'}</Badge> {suggestion.priorityWhy}
+                    </li>
+                  )}
+                  {suggestion.minutes != null && (
+                    <li>
+                      <Badge tone={suggestion.minutesMethod === 'ML' ? 'accent' : 'neutral'}>{suggestion.minutesMethod === 'ML' ? 'Learned' : 'Rule'}</Badge> {suggestion.minutesWhy}
+                    </li>
+                  )}
+                </ul>
+                <div className="mt-2 flex gap-2">
+                  <Button size="sm" variant="primary" onClick={() => applySuggestion(suggestion)}>
+                    Use suggestion
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setSuggestion(undefined)}>
+                    Dismiss
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
       </div>
       <Field label="Repeats" htmlFor={`rec-${id}`}>
         <Select id={`rec-${id}`} value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>

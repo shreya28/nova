@@ -10,7 +10,7 @@ import { AuthProvider } from '../app/session'
 import { setAccessToken } from '../lib/api'
 import type { Bill, NovaDocument, Transaction } from '../lib/types'
 import { ThemeProvider } from '../theme/ThemeProvider'
-import { createFakeApi, makeTask, sampleUser } from './fakeApi'
+import { createFakeApi, makeTask, sampleInsights, sampleUser } from './fakeApi'
 
 let fake: ReturnType<typeof createFakeApi>
 
@@ -30,7 +30,7 @@ function renderAt(path: string, { authed = true } = {}) {
   return router
 }
 
-const LIVE = new Set(['/tasks', '/calendar', '/finance', '/documents', '/settings', '/activity', '/assistant', '/memory', '/agents'])
+const LIVE = new Set(['/tasks', '/calendar', '/finance', '/documents', '/settings', '/activity', '/assistant', '/memory', '/agents', '/insights'])
 
 beforeEach(() => {
   localStorage.clear()
@@ -184,8 +184,8 @@ describe('finance', () => {
     ] satisfies Transaction[]
     renderAt('/finance')
     await user.click(await screen.findByRole('tab', { name: 'Transactions' }))
-    expect(await screen.findByText('+₹1,23,456.5')).toBeInTheDocument()
-    expect(screen.getByText('−₹450.5')).toBeInTheDocument()
+    expect(await screen.findByText('+₹1,23,456.50')).toBeInTheDocument()
+    expect(screen.getByText('−₹450.50')).toBeInTheDocument()
   })
 })
 
@@ -348,12 +348,55 @@ describe('agents', () => {
   it('lists agents honestly and lets the user switch one off', async () => {
     const user = userEvent.setup()
     renderAt('/agents')
-    expect(await screen.findAllByText(/In development · Phase/)).toHaveLength(3)
+    expect(await screen.findAllByText(/In development · Phase/)).toHaveLength(1)
     expect(screen.getByLabelText('Always on (coordinates the others)')).toBeDisabled()
     const schedule = screen.getByLabelText('Use the Schedule agent')
     expect(schedule).toBeChecked()
     await user.click(schedule)
     await waitFor(() => expect(fake.state.agents.find((a) => a.key === 'schedule')?.enabled).toBe(false))
+  })
+})
+
+describe('insights', () => {
+  it('shows each result with how it was made and lets the user dismiss unusual spending', async () => {
+    const user = userEvent.setup()
+    renderAt('/insights')
+    expect(await screen.findByText('₹29,000')).toBeInTheDocument()
+    expect(screen.getByText(/off by 8% on average, against 31% for a straight-line guess/)).toBeInTheDocument()
+    expect(screen.getAllByText('Learned from your data')).toHaveLength(2)
+    expect(screen.getByText('₹45,000 is 9× your usual Shopping spend (₹5,000).')).toBeInTheDocument()
+    expect(screen.getByText('Overloaded')).toBeInTheDocument()
+    // Transparency table: evidence against a baseline, or the honest reason a model isn't used.
+    const table = screen.getByRole('table')
+    expect(within(table).getByText('Right 71% of the time on held-out tasks, against 40% for always guessing your most common priority.')).toBeInTheDocument()
+    expect(within(table).getByText('Needs at least 20 tasks with estimates.')).toBeInTheDocument()
+    expect(within(table).getByText('5 months')).toBeInTheDocument()
+    expect(await screen.findByText('You finish most tasks on Mondays, in the morning.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Not unusual: hide Sample electronics store' }))
+    expect(await screen.findByText('Nothing unusual')).toBeInTheDocument()
+    expect(fake.state.calls.some((c) => c.method === 'POST' && c.path === '/insights/anomalies/tx-anomaly-1/dismiss')).toBe(true)
+  })
+
+  it('says plainly when only simple rules are in use', async () => {
+    fake.state.insights = { ...sampleInsights(), mlEnabled: false, anomalies: { method: 'RULES', status: 'RULES', note: "The ML service isn't available.", items: [] } }
+    renderAt('/insights')
+    expect(await screen.findByText(/learning service is switched off/)).toBeInTheDocument()
+    expect(screen.getAllByText('Simple rule').length).toBeGreaterThanOrEqual(3)
+  })
+
+  it('suggests a priority and time in the task editor and applies it only when asked', async () => {
+    const user = userEvent.setup()
+    fake.state.tasks = [makeTask({ title: 'Prepare sample slides', priority: 3 })]
+    renderAt('/tasks')
+    await user.click(await screen.findByRole('button', { name: /^Prepare sample slides/, expanded: false }))
+    await user.click(screen.getByRole('button', { name: 'Suggest priority and time' }))
+    expect(await screen.findByText('High priority · about 45 min')).toBeInTheDocument()
+    expect(screen.getByText('Learned from 42 of your tasks.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Priority')).toHaveValue('3')
+    await user.click(screen.getByRole('button', { name: 'Use suggestion' }))
+    expect(screen.getByLabelText('Priority')).toHaveValue('2')
+    expect(screen.getByLabelText('Estimate (min)')).toHaveValue(45)
   })
 })
 
@@ -400,6 +443,7 @@ describe('accessibility', () => {
     ['/assistant', true],
     ['/memory', true],
     ['/agents', true],
+    ['/insights', true],
     ['/help', true],
     ['/login', false],
   ] as const)('has no axe violations on %s', async (path, authed) => {

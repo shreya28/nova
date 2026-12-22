@@ -28,6 +28,8 @@ public abstract class IntegrationTest {
         r.add("nova.ai.providers.gemini.base-url", () -> ai.url("gemini"));
         r.add("nova.ai.providers.gemini.api-key", () -> "test-gemini-key");
         r.add("nova.ai.providers.openrouter.api-key", () -> "");
+        r.add("nova.ml.url", () -> FakeMlServer.get().url());
+        r.add("nova.ml.token", () -> FakeMlServer.TOKEN);
     }
 
     @Autowired

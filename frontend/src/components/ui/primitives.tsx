@@ -87,7 +87,7 @@ const toneClasses: Record<Tone, string> = {
 }
 
 export function Badge({ tone = 'neutral', children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
-  return <span className={clsx('inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs font-medium', toneClasses[tone], className)}>{children}</span>
+  return <span className={clsx('inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-2xs font-medium', toneClasses[tone], className)}>{children}</span>
 }
 
 export function Dot({ tone = 'neutral' }: { tone?: Tone }) {

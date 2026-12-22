@@ -111,3 +111,10 @@ Rules:
 ## 6. Runtime versions
 
 See [PROJECT_STATUS.md](../PROJECT_STATUS.md#environment) for what is installed and the verified versions chosen.
+
+## 7. As built in Phase 7: the ML service
+
+- **Linear models instead of XGBoost.** On synthetic data, logistic regression beat gradient-boosted trees (the XGBoost family) for task priority at every size tried, and fitted 100× faster (`ml-service/eval/RESULTS.md`). A personal dataset is small, so a simple model is the better default. XGBoost isn't installed.
+- **Honesty gate.** Each model is fitted per user and used only if it beats a simple baseline on held-out data (grouped by task title, so a repeated task can't leak into its own test). Otherwise the backend uses a plain, labelled rule. New users therefore see rules until they have enough history.
+- **Stateless and minimal.** The backend sends only the features a model needs; nothing is persisted in the service. The backend keeps only each model's latest evaluation.
+- **Fallback.** If the service is off (no token), unreachable, slow or replies with anything that isn't a model result, every insight still works from rules and says so.

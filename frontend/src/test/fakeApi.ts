@@ -2,7 +2,7 @@
  * In-memory stand-in for the NOVA API used by UI tests. Sample data only (fictional names and amounts).
  * It mirrors the real endpoints' shapes closely enough to exercise the pages; the backend has its own integration tests.
  */
-import type { ActivityItem, AgentView, ApprovalView, RunView, StepView, ChatMessageView, ConversationThread, MemoryItem, Bill, CalendarEvent, NovaDocument, Subscription, Task, Transaction, User } from '../lib/types'
+import type { ActivityItem, AgentView, ApprovalView, RunView, StepView, ChatMessageView, ConversationThread, MemoryItem, Bill, CalendarEvent, NovaDocument, Subscription, Task, Transaction, User, InsightsOverview } from '../lib/types'
 
 export const sampleUser: User = {
   id: '01000000-0000-7000-8000-000000000001',
@@ -31,6 +31,7 @@ interface State {
   approvals: ApprovalView[]
   runs: RunView[]
   calls: { method: string; path: string; body?: unknown }[]
+  insights: InsightsOverview
 }
 
 let seq = 100
@@ -67,14 +68,35 @@ export function sampleAgents(): AgentView[] {
     live('tasks', 'Task Intelligence', [{ name: 'tasks.create', permission: 'WRITE', description: 'propose a new task' }]),
     live('finance', 'Financial Intelligence', [{ name: 'finance.summary', permission: 'READ', description: 'income, spending by category, budgets' }]),
     live('documents', 'Document Intelligence', [{ name: 'documents.search', permission: 'READ', description: "search the user's documents" }]),
-    planned('predictive', 'Predictive Intelligence', 7),
-    planned('wellness', 'Wellness & Routine', 7),
+    live('predictive', 'Predictive Intelligence', [{ name: 'insights.forecast', permission: 'READ', description: 'forecast this month' }]),
+    live('wellness', 'Wellness & Routine', [{ name: 'wellness.workload', permission: 'READ', description: 'workload for the coming days' }]),
     planned('notification', 'Notification', 9),
   ]
 }
 
+export function sampleInsights(): InsightsOverview {
+  return {
+    mlEnabled: true,
+    forecast: { month: '2026-12', spentMinor: 1840000, forecastMinor: 2900000, lowMinor: 2600000, highMinor: 3200000, method: 'ML', approach: 'SEASONAL_RATIO',
+      note: 'Based on how your spending usually builds up through a month, checked against your past months.', historyMonths: 5, backtestMape: 0.08, runRateMape: 0.31, backtestPoints: 12 },
+    anomalies: { method: 'ML', status: 'TRAINED', note: 'Learned from 140 of your expenses.', items: [
+      { transactionId: 'tx-anomaly-1', date: '2026-12-14', description: 'Sample electronics store', category: 'Shopping', amountMinor: 4500000, ratio: 9, typicalMinor: 500000, why: '₹45,000 is 9× your usual Shopping spend (₹5,000).' },
+    ] },
+    workload: { from: '2026-12-20', to: '2026-12-26', overdueTasks: 0, note: '1 day looks overloaded.', days: [
+      { date: '2026-12-21', tasksDue: 3, estimatedTaskMinutes: 180, unestimatedTasks: 1, eventMinutes: 720, freeMinutes: 60, lateEvents: 0, overloaded: true },
+      { date: '2026-12-22', tasksDue: 1, estimatedTaskMinutes: 30, unestimatedTasks: 0, eventMinutes: 60, freeMinutes: 720, lateEvents: 0, overloaded: false },
+    ] },
+    models: [
+      { model: 'task-priority', label: 'Priority suggestions', status: 'TRAINED', trainedOn: 42, metrics: { accuracy: 0.71, baselineAccuracy: 0.4, macroF1: 0.6, folds: 5 }, reason: 'ok', evaluatedAt: '2026-12-20T10:00:00Z' },
+      { model: 'task-duration', label: 'Time estimates', status: 'INSUFFICIENT_DATA', trainedOn: 0, metrics: null, reason: 'Needs at least 20 tasks with estimates.', evaluatedAt: '2026-12-20T10:00:00Z' },
+      { model: 'spending-anomalies', label: 'Unusual spending', status: 'TRAINED', trainedOn: 140, metrics: null, reason: 'Learned from 140 of your expenses.', evaluatedAt: '2026-12-20T10:00:00Z' },
+      { model: 'spending-forecast', label: 'Month-end forecast', status: 'SEASONAL_RATIO', trainedOn: 5, metrics: { mape: 0.08, runRateMape: 0.31, points: 12 }, reason: 'ok', evaluatedAt: '2026-12-20T10:00:00Z' },
+    ],
+  }
+}
+
 export function createFakeApi(initial: Partial<State> = {}) {
-  const state: State = { signedIn: false, tasks: [], events: [], transactions: [], bills: [], subscriptions: [], documents: [], activity: [], memories: [], conversations: [], localOnly: false, assistantError: null, agents: sampleAgents(), approvals: [], runs: [], calls: [], ...initial }
+  const state: State = { signedIn: false, tasks: [], events: [], transactions: [], bills: [], subscriptions: [], documents: [], activity: [], memories: [], conversations: [], localOnly: false, assistantError: null, agents: sampleAgents(), approvals: [], runs: [], calls: [], insights: sampleInsights(), ...initial }
 
   const json = (status: number, body: unknown) =>
     new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': status >= 400 ? 'application/problem+json' : 'application/json' } })
@@ -331,6 +353,23 @@ export function createFakeApi(initial: Partial<State> = {}) {
     if (m) return json(200, { text: 'City Power (sample)\nAmount due: Rs. 1,840.00' })
     if (path === '/documents/search') {
       return json(200, state.documents.map((d) => ({ document: d, snippet: 'Amount «due» by 15 Jan' })))
+    }
+
+    // ---- insights ----
+    if (path === '/insights/overview') return json(200, state.insights)
+    if (path === '/insights/patterns') {
+      return json(200, { completedLast90Days: 24, byWeekday: { Monday: 6, Tuesday: 4, Wednesday: 3, Thursday: 5, Friday: 2, Saturday: 3, Sunday: 1 },
+        byPartOfDay: { Morning: 12, Afternoon: 8, Evening: 3, Night: 1 }, onTimeRate: 0.75, completedWithDueDate: 16, busiestWeekday: 'Monday', busiestPartOfDay: 'Morning',
+        note: 'You finish most tasks on Mondays, in the morning.' })
+    }
+    m = path.match(/^\/insights\/anomalies\/([^/]+)\/dismiss$/)
+    if (m && method === 'POST') {
+      const id = m[1]
+      state.insights = { ...state.insights, anomalies: { ...state.insights.anomalies, items: state.insights.anomalies.items.filter((a) => a.transactionId !== id) } }
+      return json(204, null)
+    }
+    if (path === '/insights/task-suggestion' && method === 'POST') {
+      return json(200, { priority: 2, priorityMethod: 'ML', priorityConfidence: 0.8, priorityWhy: 'Learned from 42 of your tasks.', minutes: 45, minutesMethod: 'RULES', minutesWhy: 'The middle of your last 5 estimates.' })
     }
 
     return problem(404, `No fake for ${method} ${path}`)

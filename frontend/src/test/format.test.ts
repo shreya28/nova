@@ -3,7 +3,7 @@ import { addDays, formatINR, formatLocalDate, isoToZoned, parseRupeesToMinor, to
 
 describe('money', () => {
   it('formats paise as Indian rupees with lakh grouping', () => {
-    expect(formatINR(12345650)).toBe('₹1,23,456.5')
+    expect(formatINR(12345650)).toBe('₹1,23,456.50')
     expect(formatINR(49900)).toBe('₹499')
     expect(formatINR(12345650, { whole: true })).toBe('₹1,23,457')
   })

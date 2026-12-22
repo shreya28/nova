@@ -1,4 +1,4 @@
-package app.nova.agents.application;
+package app.nova.shared;
 
 /** Formats paise as rupees with Indian digit grouping: 12345678 → ₹1,23,456.78; whole rupees drop ".00". */
 public final class Inr {

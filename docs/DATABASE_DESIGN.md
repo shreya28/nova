@@ -57,7 +57,8 @@ PostgreSQL 17 with the `pgvector` extension. Migrations with **Flyway** (version
 ### Phase 7–9 — ML, automations
 | Table | Purpose |
 |---|---|
-| `prediction` | `model_name`, `model_version`, `subject_type`, `subject_id`, `output jsonb`, `created_at` |
+| `model_evaluation` (built in Phase 7, `V6__insights.sql`; replaces the planned `prediction` table) | per user and model: `status`, `version`, `trained_on`, held-out `metrics jsonb` against a baseline, `reason`, `evaluated_at`. Predictions themselves aren't stored: they're cheap to recompute and storing them would keep personal data longer than needed. |
+| `insight_dismissal` (Phase 7) | `user_id`, `transaction_id` (cascade on delete): expenses the user marked "not unusual" |
 | `automation`, `automation_execution` | trigger, conditions (jsonb, schema-validated), actions, `status` (`ACTIVE`/`PAUSED`), execution results |
 
 ## Isolation and integrity tests (required at each checkpoint)

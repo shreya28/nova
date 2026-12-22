@@ -68,6 +68,21 @@ services:
       timeout: 10s
       retries: 20
 
+  # Phase 7 ML service. Not started by default (profile "ml"): in local development run it from its
+  # virtual environment (see ml-service/README.md). `docker compose --profile ml up -d ml-service` builds it.
+  ml-service:
+    build: ./ml-service
+    profiles: ['ml']
+    environment:
+      NOVA_ML_TOKEN: ${NOVA_ML_TOKEN:-}
+    ports:
+      - '127.0.0.1:8090:8090'
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: ['ALL']
+    security_opt: ['no-new-privileges:true']
+
 volumes:
   postgres-data:
   kafka-data:

@@ -4,7 +4,7 @@
 
 NOVA is an agentic personal intelligence platform: tasks, calendar, finance, documents and routines, coordinated by specialised AI agents, ML models and event-driven data pipelines — with every consequential action gated by user approval.
 
-> Status: **Phase 6 complete (core modules, event backbone, a privacy-first AI assistant, and on-device agents that propose changes for your approval).** Nothing in this repository is production-ready yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for what is built and verified.
+> Status: **Phase 7 complete (core modules, event backbone, a privacy-first AI assistant, on-device agents that propose changes for your approval, and personal insights from models trained only on your data).** Nothing in this repository is production-ready yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for what is built and verified.
 
 ## Repository layout
 
@@ -12,7 +12,7 @@ NOVA is an agentic personal intelligence platform: tasks, calendar, finance, doc
 |---|---|---|
 | `frontend/` | Web app | React, TypeScript, Tailwind, Vite |
 | `backend/` | Core API, auth, agents, event processing | Java, Spring Boot |
-| `ml-service/` | Prediction and anomaly-detection models | Python, FastAPI, scikit-learn, XGBoost |
+| `ml-service/` | Per-user prediction, anomaly-detection and forecast models (see `ml-service/README.md`) | Python, FastAPI, scikit-learn |
 | `infra/` | Docker Compose, CI, cloud config | Docker, GitHub Actions |
 | `docs/` | Architecture and design documents | Markdown |
 
@@ -67,7 +67,27 @@ ollama pull nomic-embed-text:v1.5
 
 Personal questions (documents, money, tasks, calendar, memory) are only ever answered by this local model. To let general questions use free cloud AI as well, put your own free keys in `.env` (`GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`); any provider without a key is skipped. On a laptop CPU a private answer takes roughly 20–60 seconds.
 
-Run instructions for the ML service are added when that phase lands.
+### ML service (insights)
+
+Optional: without it, every insight still works from simple, labelled rules. Needs Python 3.14.
+
+```powershell
+cd ml-service
+python -m venv .venv
+.\.venv\Scripts\pip install -r requirements-dev.txt
+```
+
+Put a random token of at least 32 characters in the root `.env` as `NOVA_ML_TOKEN` (the backend and the ML service both read it), then:
+
+```powershell
+.\.venv\Scripts\python run.py      # http://127.0.0.1:8090 (local only)
+```
+
+```powershell
+.\.venv\Scripts\python -m pytest   # tests
+```
+
+Models are trained per user, in memory, and used only when they beat a simple rule on that person's held-out data. See `ml-service/README.md`.
 
 ## Documentation
 

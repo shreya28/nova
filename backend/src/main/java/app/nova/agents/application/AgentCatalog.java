@@ -16,8 +16,8 @@ public final class AgentCatalog {
             new AgentInfo("tasks", "Task Intelligence", "Reads your tasks and proposes new ones or marks them done.", true, null, true),
             new AgentInfo("finance", "Financial Intelligence", "Summarises spending, bills and subscriptions. Read-only: it can never move money.", true, null, true),
             new AgentInfo("documents", "Document Intelligence", "Finds answers in your uploaded documents.", true, null, true),
-            new AgentInfo("predictive", "Predictive Intelligence", "Forecasts and what-if analyses.", false, 7, true),
-            new AgentInfo("wellness", "Wellness & Routine", "Spots routine patterns and workload balance.", false, 7, true),
+            new AgentInfo("predictive", "Predictive Intelligence", "Forecasts month-end spending, spots unusual expenses and works out what-ifs. Read-only.", true, null, true),
+            new AgentInfo("wellness", "Wellness & Routine", "Compares your workload with your free time and describes when you usually get things done. Read-only.", true, null, true),
             new AgentInfo("notification", "Notification", "Composes reminders and respects quiet hours.", false, 9, true));
 
     public static Optional<AgentInfo> find(String key) {

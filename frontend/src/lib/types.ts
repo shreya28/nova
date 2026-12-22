@@ -265,3 +265,97 @@ export interface AgentView {
   canSwitchOff: boolean
   tools: { name: string; permission: 'READ' | 'WRITE'; description: string }[]
 }
+
+/** Insights: "method" always says whether a learned model (ML) or a plain rule (RULES) produced a result. */
+export type InsightMethod = 'ML' | 'RULES'
+
+export interface ModelStatus {
+  model: string
+  label: string
+  status: 'TRAINED' | 'INSUFFICIENT_DATA' | 'BELOW_BASELINE' | 'SEASONAL_RATIO' | 'RUN_RATE' | 'NOT_EVALUATED'
+  trainedOn: number
+  metrics: Record<string, number> | null
+  reason: string
+  evaluatedAt: string | null
+}
+
+export interface TaskSuggestion {
+  priority: number | null
+  priorityMethod: InsightMethod
+  priorityConfidence: number | null
+  priorityWhy: string | null
+  minutes: number | null
+  minutesMethod: InsightMethod
+  minutesWhy: string | null
+}
+
+export interface AnomalyView {
+  transactionId: string
+  date: string
+  description: string
+  category: string
+  amountMinor: number
+  ratio: number
+  typicalMinor: number
+  why: string
+}
+
+export interface AnomalyReport {
+  method: InsightMethod
+  status: string
+  note: string
+  items: AnomalyView[]
+}
+
+export interface ForecastView {
+  month: string
+  spentMinor: number
+  forecastMinor: number
+  lowMinor: number
+  highMinor: number
+  method: InsightMethod
+  approach: string
+  note: string
+  historyMonths: number
+  backtestMape: number | null
+  runRateMape: number | null
+  backtestPoints: number | null
+}
+
+export interface WorkloadDay {
+  date: string
+  tasksDue: number
+  estimatedTaskMinutes: number
+  unestimatedTasks: number
+  eventMinutes: number
+  freeMinutes: number
+  lateEvents: number
+  overloaded: boolean
+}
+
+export interface Workload {
+  from: string
+  to: string
+  days: WorkloadDay[]
+  overdueTasks: number
+  note: string
+}
+
+export interface Patterns {
+  completedLast90Days: number
+  byWeekday: Record<string, number>
+  byPartOfDay: Record<string, number>
+  onTimeRate: number | null
+  completedWithDueDate: number
+  busiestWeekday: string | null
+  busiestPartOfDay: string | null
+  note: string
+}
+
+export interface InsightsOverview {
+  mlEnabled: boolean
+  forecast: ForecastView
+  anomalies: AnomalyReport
+  workload: Workload
+  models: ModelStatus[]
+}

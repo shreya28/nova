@@ -1,8 +1,49 @@
 # NOVA — Project Status
 
-_Last updated: 20 Dec 2026_
+_Last updated: 22 Dec 2026_
 
-## Current phase: 6 — Agents with tools and an approval inbox ✅ PASS
+## Current phase: 7 — ML service, insights, Predictive and Wellness agents ✅ PASS
+
+## Checkpoint 7 report
+
+**PHASE:** 7 — ML service, insights, and the Predictive and Wellness agents
+
+**COMPLETED FEATURES:**
+- **ML service** (`ml-service/`, Python 3.14, FastAPI, scikit-learn 1.10): task priority (logistic regression), task duration (ridge regression on log-minutes), unusual spending (Isolation Forest plus plain ratio and spread rules, so every flag has a ₹ explanation), and a month-end spending forecast (seasonal ratio, back-tested against a straight-line projection). Stateless: the backend sends only the features a model needs (no descriptions, notes or merchant names), and fitted models live in memory for 30 minutes. Bound to 127.0.0.1, bearer token `NOVA_ML_TOKEN` (32+ characters, no default; ML is off without it), body size limit, docs endpoints off, inputs never echoed in errors. Dockerfile runs as a non-root user; compose service is read-only with all capabilities dropped (`--profile ml`).
+- **Honesty gate:** each model is fitted per user and used only if it beats a simple baseline on held-out data (grouped by task title, so a repeated task can't test itself). Otherwise a plain rule is used, and the result says so (`method: ML | RULES`). New users see rules until they have enough history.
+- **Backend `insights` module** (migration `V6__insights.sql`): overview, forecast, unusual spending with "not unusual" dismissal, task suggestion, model status, workload, patterns. `model_evaluation` keeps each model's latest held-out result; predictions aren't stored. If the ML service is off, unreachable, slow, or replies with anything that isn't a model result, every insight still works from rules (one WARN per outage).
+- **Wellness (rules, in Java):** day-by-day workload (task estimates against free time between 08:00 and 21:00, today counted from now, overlapping meetings counted once, 8+ hours of events flagged) and completion patterns from the last 90 days (needs 10+ completions).
+- **Agents:** Predictive (forecast, unusual spending, "what if I cut X by N%") and Wellness (workload, patterns) are now live, read-only. Only Notification (Phase 9) remains "In development". A question about future spending is routed to the forecast in code, because the small planner model kept answering it with this month's actuals.
+- **Frontend:** Insights page (forecast with range and back-test evidence, week-ahead workload, unusual spending with dismiss, completion patterns, and a "How these are made" table showing each model's status, training size and evidence against its baseline). Task editor gets "Suggest priority and time", applied only when the user clicks "Use suggestion". Money now always shows paise as two digits (₹2,340.50, was ₹2,340.5).
+
+**TEST RESULTS:**
+- ML service `pytest`: **38/38 pass** (auth before parsing, size limits, no echo, duplicate ids, cache TTL, every model's gate including "random labels must lose", partial first month, first week of a month, 20,000 expenses in one category under 15 s).
+- Backend `mvnw verify`: **116/116 pass** (was 106). New: 9 Insights integration tests against an in-process ML fake (minimal data sent; ML used only when it beats the baseline; rules when the service is down, sends an empty, HTML or non-result reply, or lacks data; dismissal isolation; forecast labels; workload with overlapping meetings; date bounds; agents; account deletion cascade), a unit test for forecast routing, and the `insights` module added to the architecture rules.
+- Frontend: typecheck, oxlint 0 warnings, **59/59 tests**, production build pass.
+- Benchmark on synthetic data (`ml-service/eval/RESULTS.md`, not a claim about real users): priority 87% vs 30% baseline at 200 tasks; random priorities correctly refused (27% vs 33%); unusual spending precision 91%, recall 80% on 10 seeds not used for tuning; forecast error 6–8% vs 34–831% for a straight-line projection.
+- **Live, localhost test account with fictional sample data:**
+  - Too little history (6 expenses, 0 tasks): every insight came from labelled rules, and the model table said why ("Needs at least 20 expenses; has 6").
+  - After adding 239 sample expenses and 45 sample tasks: priority 60% vs 30%, duration off by 20 vs 30 min, forecast back-test 3.5% vs 11.6%, and one of the two injected anomalies flagged with its ₹ explanation.
+  - Agents with the real `granite4.1:3b`: "How much will I spend this month?" → forecast ₹72,009 (range ₹66,539–₹78,419); "How much did I spend this month?" → actuals ₹66,538.90; "Am I overloaded this week?" → workload, not overloaded, 2 overdue; "What if I cut my dining spending by 30%?" → save about ₹863.49 a month; "Do I have any unusual expenses recently?" → the two flagged expenses.
+  - ML service stopped: overview still 200 in 1.1 s, all results labelled RULES, one WARN in the log.
+  - Accessibility (axe-core in the browser, WCAG 2.0–2.2 A/AA including contrast): 0 violations on Insights in light and dark.
+
+**Issues found and fixed during verification:**
+- Two independent technical audits (ML service, then backend). Fixed from them: a 20,000-row single-category request took 90 s (now about 1.4 s: medians computed once, constant features dropped); a partial first month inflated the forecast 6×; run-rate used on days 1–3; the duration gate passed when all estimates were equal; the request body was parsed before the token check; an empty or HTML reply from the ML service caused a 500; results labelled ML when no model produced them; workload double-counted overlapping meetings, counted past hours as free and could miss tasks; what-if divided by 3 even with one month of data; out-of-range dates returned 500.
+- Too many false alarms on spending (57% precision): added a robust spread rule, tuned on separate seeds (now 91%).
+- The planner answered "how much will I spend" with actual spending; routed to the forecast in code. Repeated identical plan steps are now dropped.
+
+**STATUS:** PASS
+
+**UNRESOLVED ISSUES / LIMITS:**
+- **Small personal datasets:** the models are honest but modest (60% priority accuracy in the live test), and "Pay gas bill" got Normal priority at 33% confidence because the model doesn't generalise across words it hasn't seen.
+- **Benchmarks use synthetic data only.** Accuracy for a real person is shown per user in the app, not claimed here. Gradient boosting (the XGBoost family) did poorly on these hashed word features; that says more about this feature set than about XGBoost in general. XGBoost isn't installed.
+- **The ML Docker image hasn't been built yet** (needs a base-image download, about 150 MB). It runs locally with `python run.py`. The base image tag isn't pinned to a digest.
+- Agents' read tools record model evaluations as a side effect (internal bookkeeping, not user data).
+- Cloud AI providers are still untested with real keys (unchanged from Phase 5).
+
+**NEXT STEPS:** Phase 8: data pipelines (document → bill pipeline end to end, lineage, quarantine, pipeline monitoring).
+
 
 ## Checkpoint 6 report
 
@@ -274,7 +315,7 @@ Audited 20 Dec 2026 on the development machine (Windows 11).
 | Spring Boot | latest GA 4.2.1 (start.spring.io) | Target for Phase 2 |
 | Node / npm | 24.18.0 / 11.16.0 | ✅ |
 | Vite / React / Tailwind / TypeScript (npm latest) | 8.4.4 / 19.3.1 / 4.3.5 / 7.1.2 | Compatibility to be confirmed by an actual build in Phase 1 |
-| Python | 3.14.6 | scikit-learn 1.10.0 and XGBoost 3.4.1 publish versions for it — install verified in Phase 7 |
+| Python | 3.14.6 | scikit-learn 1.10.0 installed and used in `ml-service/.venv` (Phase 7); XGBoost not needed (see ARCHITECTURE §7) |
 | Docker Desktop | 29.9.2, Compose 5.6.1, running | ~7.6 GB RAM allotted, 18 CPUs — enough for Postgres + Redis + single Kafka broker + app; Spark would not fit comfortably (another reason it's excluded) |
 | kubectl | 1.36.1 client | Not needed (no Kubernetes planned) |
 | AWS CLI | 2.39.3 | Phase 10 |
@@ -299,3 +340,4 @@ Audited 20 Dec 2026 on the development machine (Windows 11).
 | 4 | PASS | 20 Dec 2026 |
 | 5 | PASS | 20 Dec 2026 |
 | 6 | PASS | 21 Dec 2026 |
+| 7 | PASS | 22 Dec 2026 |

@@ -79,6 +79,18 @@ public class TaskService {
         return new TaskView(t, deps, subtasks);
     }
 
+    /** Open (not done) tasks due before an instant: for overdue counts. */
+    @Transactional(readOnly = true)
+    public long countOpenDueBefore(UUID userId, Instant before) {
+        return tasks.countOpenDueBefore(userId, before);
+    }
+
+    /** Tasks completed since an instant, oldest first. */
+    @Transactional(readOnly = true)
+    public List<Task> completedSince(UUID userId, Instant from) {
+        return tasks.findCompletedSince(userId, from);
+    }
+
     @Transactional(readOnly = true)
     public Page<Task> list(UUID userId, Task.Status status, Instant dueBefore, Instant dueAfter, UUID parentTaskId, boolean topLevelOnly, String query, Pageable pageable) {
         Specification<Task> spec = (root, q, cb) -> cb.equal(root.get("userId"), userId);

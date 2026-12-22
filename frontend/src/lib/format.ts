@@ -1,6 +1,6 @@
 /** Formatting helpers. Money is integer minor units (paise); dates render in the user's timezone, en-IN. */
 
-const inrFormatter = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 })
+const inrFormatter = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 2 })
 const inrWhole = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })
 
 export function formatINR(minor: number, opts: { whole?: boolean } = {}): string {

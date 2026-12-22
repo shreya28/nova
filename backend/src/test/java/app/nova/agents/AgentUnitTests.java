@@ -1,10 +1,11 @@
 package app.nova.agents;
 
+import app.nova.shared.Inr;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import app.nova.agents.application.AgentService;
 import app.nova.agents.application.DateHints;
-import app.nova.agents.application.Inr;
 import app.nova.agents.application.Planner;
 import app.nova.agents.application.Tools;
 import app.nova.agents.domain.AgentTypes.Permission;
@@ -85,5 +86,22 @@ class AgentUnitTests {
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    @Test
+    void questionsAboutFutureSpendingGetTheForecastNotThisMonthsActuals() {
+        JsonMapper json = JsonMapper.builder().build();
+        var summary = new Planner.PlannedStep("finance.summary", json.createObjectNode(), "t");
+        var all = Tools.all();
+        var swapped = AgentService.preferForecast("How much will I spend this month?", java.util.List.of(summary), all, "2026-12");
+        assertThat(swapped).extracting(Planner.PlannedStep::tool).containsExactly("insights.forecast");
+        assertThat(AgentService.preferForecast("What's my spending forecast?", java.util.List.of(new Planner.PlannedStep("finance.summary",
+                json.createObjectNode().put("month", "2026-12"), "t")), all, "2026-12")).extracting(Planner.PlannedStep::tool).containsExactly("insights.forecast");
+        // Past questions, another month, or the Predictive agent switched off: unchanged.
+        assertThat(AgentService.preferForecast("How much did I spend this month?", java.util.List.of(summary), all, "2026-12")).containsExactly(summary);
+        var nov = new Planner.PlannedStep("finance.summary", json.createObjectNode().put("month", "2026-11"), "t");
+        assertThat(AgentService.preferForecast("How much will I spend compared with November?", java.util.List.of(nov), all, "2026-12")).containsExactly(nov);
+        var noPredictive = all.stream().filter(t -> !t.agent().equals("predictive")).toList();
+        assertThat(AgentService.preferForecast("How much will I spend this month?", java.util.List.of(summary), noPredictive, "2026-12")).containsExactly(summary);
     }
 }
