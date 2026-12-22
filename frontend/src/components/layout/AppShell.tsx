@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { motion } from 'motion/react'
 import { Outlet, useLocation } from 'react-router'
 import { NovaProvider } from '../nova/NovaProvider'
 import { OnboardingProvider } from '../../features/onboarding/OnboardingProvider'
 import { MobileTabBar } from './MobileTabBar'
-import { CommandPalette } from './CommandPalette'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
+
+// Loaded on first open (Ctrl+K), not with the page.
+const CommandPalette = lazy(() => import('./CommandPalette').then((m) => ({ default: m.CommandPalette })))
 
 const COLLAPSE_KEY = 'nova.sidebar.collapsed'
 
@@ -65,7 +67,11 @@ export function AppShell() {
         </main>
       </div>
       <MobileTabBar onOpenMore={() => setMobileOpen(true)} />
-      {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
+      {paletteOpen && (
+        <Suspense fallback={null}>
+          <CommandPalette onClose={() => setPaletteOpen(false)} />
+        </Suspense>
+      )}
     </div>
     </OnboardingProvider>
     </NovaProvider>

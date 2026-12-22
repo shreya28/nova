@@ -1,9 +1,11 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useSession } from '../../app/session'
 import { useNova } from '../../components/nova/nova-context'
-import { Onboarding } from './Onboarding'
 import { loadPrefs, onboardedKey, OnboardingContext, savePrefs, TOUR_KEY, type OnboardingApi, type Prefs } from './prefs'
-import { Tour } from './Tour'
+
+// The welcome and tour are shown rarely, so they load only when needed.
+const Onboarding = lazy(() => import('./Onboarding').then((m) => ({ default: m.Onboarding })))
+const Tour = lazy(() => import('./Tour').then((m) => ({ default: m.Tour })))
 
 function read(key: string) {
   try {
@@ -66,8 +68,10 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   return (
     <OnboardingContext.Provider value={value}>
       {children}
-      {welcome && <Onboarding prefs={prefs} onPrefs={setPrefs} onFinish={finishWelcome} />}
-      {!welcome && tourStep !== null && <Tour step={tourStep} onStep={goTo} onEnd={endTour} />}
+      <Suspense fallback={null}>
+        {welcome && <Onboarding prefs={prefs} onPrefs={setPrefs} onFinish={finishWelcome} />}
+        {!welcome && tourStep !== null && <Tour step={tourStep} onStep={goTo} onEnd={endTour} />}
+      </Suspense>
     </OnboardingContext.Provider>
   )
 }

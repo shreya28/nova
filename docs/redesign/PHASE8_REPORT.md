@@ -71,7 +71,7 @@ Each item was in the Phase 0 checklist. "Kept" means it works as before, verifie
 
 ## 4. Known limitations and follow-ups
 
-- **Bundle size.** The main JavaScript chunk is 666 kB minified (the Money charts are already split out). The animation library adds to it. Loading each page on demand would cut first-load size. This is a performance improvement, not a defect.
+- **Bundle size: done after the audit.** Every page except Home and sign-in now loads on demand, as do the welcome flow, tour and Ctrl+K palette. React and the animation library sit in separate long-cached files. The main app file went from 666 kB to 68 kB, and the build no longer warns.
 - **Working hours.** The backend uses fixed daytime hours for free-slot and focus suggestions. Per-person working hours would need a new database column and migration, so it was not done in this UI-only redesign. The welcome says plainly that this isn't available yet.
 - **Device-only preferences.** Interests and communication style are kept in this browser only, by design (no personal data sent to the server), so they don't follow the person to another device. The UI says so where they are set.
 - **Dependabot pull requests.** About 9 remain open and unreviewed from before the redesign.
