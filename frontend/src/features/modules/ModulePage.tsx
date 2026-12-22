@@ -24,10 +24,10 @@ export function ModulePage({ item }: { item: NavItem }) {
         <EmptyState
           icon={Construction}
           title={`${item.label} is being built`}
-          description={`This module is scheduled for Phase ${item.phase} of the NOVA roadmap. Nothing here uses or stores your data yet.`}
+          description="This part of NOVA isn't ready yet. Nothing here uses or stores your data."
           action={
             <Link to="/" className="text-xs font-medium text-accent hover:underline">
-              Back to Overview
+              Back to Home
             </Link>
           }
         />
@@ -54,7 +54,7 @@ export function NotFoundPage() {
           description="That page doesn't exist. Check the address or use search (Ctrl K)."
           action={
             <Link to="/" className="text-xs font-medium text-accent hover:underline">
-              Go to Overview
+              Go to Home
             </Link>
           }
         />

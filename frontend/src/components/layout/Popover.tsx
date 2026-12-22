@@ -42,7 +42,7 @@ export function Popover({ trigger, children, align = 'end', className }: Popover
         <div
           id={id}
           className={clsx(
-            'absolute top-full z-50 mt-2 rounded-xl border border-border bg-surface shadow-pop',
+            'nova-pop absolute top-full z-50 mt-2 origin-top-right rounded-2xl border border-border bg-surface shadow-pop',
             align === 'end' ? 'right-0' : 'left-0',
             className,
           )}

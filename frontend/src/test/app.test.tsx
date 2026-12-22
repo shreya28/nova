@@ -86,11 +86,16 @@ describe('authentication', () => {
 })
 
 describe('routing', () => {
-  it.each(allNavItems.filter((i) => i.path !== '/' && !LIVE.has(i.path)))('renders $label as honestly in development (Phase $phase)', async (item) => {
-    renderAt(item.path)
-    const h1 = await screen.findByRole('heading', { level: 1 })
-    expect(h1).toHaveTextContent(item.label)
-    expect(screen.getByText(new RegExp(`Phase ${item.phase}`))).toBeInTheDocument()
+  it('describes every place in plain words, without engineering terms', () => {
+    for (const item of allNavItems) {
+      expect(item.description.length).toBeGreaterThan(10)
+      expect(item.description).not.toMatch(/phase|kafka|embedding|pipeline|agent run|\bapi\b/i)
+    }
+  })
+
+  it.each(['/knowledge', '/help'])('no longer offers the unbuilt %s placeholder', async (path) => {
+    renderAt(path)
+    expect(await screen.findByText('Page not found')).toBeInTheDocument()
   })
 
   it.each([...LIVE])('renders the live %s page', async (path) => {
@@ -618,7 +623,6 @@ describe('accessibility', () => {
     ['/agents', true],
     ['/insights', true],
     ['/automations', true],
-    ['/help', true],
     ['/login', false],
   ] as const)('has no axe violations on %s', async (path, authed) => {
     fake.state.tasks = [makeTask({ title: 'Accessible task', priority: 1, dueAt: '2026-12-21T05:00:00Z' })]

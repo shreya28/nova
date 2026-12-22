@@ -1,29 +1,19 @@
-import {
-  Activity,
-  BarChart3,
-  Bot,
-  BrainCircuit,
-  CalendarDays,
-  CheckSquare,
-  FileText,
-  LayoutGrid,
-  LifeBuoy,
-  Network,
-  Settings,
-  Sparkles,
-  Wallet,
-  Workflow,
-  type LucideIcon,
-} from 'lucide-react'
+import { Activity, Bot, BrainCircuit, CalendarHeart, FileHeart, Home, ListChecks, MessageCircleHeart, PiggyBank, Settings, Sparkles, Workflow, type LucideIcon } from 'lucide-react'
+import type { Tint } from '../components/ui/tints'
 
 export interface NavItem {
+  /** Name in the sidebar and page title. */
   label: string
+  /** Short name for the mobile tab bar. */
+  short: string
   path: string
   icon: LucideIcon
-  /** One-line description used by module pages and the command palette. */
+  /** One plain sentence: what you do here. Shown in tooltips, page headers and search. */
   description: string
-  /** Phase in which the module becomes functional (see DEVELOPMENT_ROADMAP.md). */
-  phase: number
+  /** Area colour: tasks lavender, calendar sky, money mint, documents peach, insights butter, NOVA pink. */
+  tint: Tint
+  /** Extra words search should match (old names, everyday synonyms). */
+  keywords?: string
 }
 
 export interface NavSection {
@@ -33,36 +23,37 @@ export interface NavSection {
 
 export const navSections: NavSection[] = [
   {
+    title: 'Everyday',
     items: [
-      { label: 'Overview', path: '/', icon: LayoutGrid, description: 'Your day at a glance.', phase: 1 },
-      { label: 'My Tasks', path: '/tasks', icon: CheckSquare, description: 'Plan, prioritise and finish what matters.', phase: 3 },
-      { label: 'Calendar', path: '/calendar', icon: CalendarDays, description: 'Schedule, conflicts and free time.', phase: 3 },
-      { label: 'Finance', path: '/finance', icon: Wallet, description: 'Spending, bills, budgets and subscriptions.', phase: 3 },
-      { label: 'Documents', path: '/documents', icon: FileText, description: 'Upload, search and extract what is actionable.', phase: 3 },
-      { label: 'Insights', path: '/insights', icon: BarChart3, description: 'Trends and predictions from your data.', phase: 7 },
+      { label: 'Home', short: 'Home', path: '/', icon: Home, description: 'Your day, all in one place.', tint: 'pink', keywords: 'overview dashboard today' },
+      { label: 'My Tasks', short: 'Tasks', path: '/tasks', icon: ListChecks, description: 'Everything you need to get done.', tint: 'lavender', keywords: 'todo to-do' },
+      { label: 'My Calendar', short: 'Calendar', path: '/calendar', icon: CalendarHeart, description: "Know what's happening and when.", tint: 'sky', keywords: 'events schedule meetings' },
+      { label: 'My Money', short: 'Money', path: '/finance', icon: PiggyBank, description: 'Bills, subscriptions and spending.', tint: 'mint', keywords: 'finance budget bills expenses spending' },
+      { label: 'My Documents', short: 'Docs', path: '/documents', icon: FileHeart, description: 'All your important stuff, organised.', tint: 'peach', keywords: 'files upload pdf' },
+      { label: 'My Insights', short: 'Insights', path: '/insights', icon: Sparkles, description: 'Discover patterns and understand yourself.', tint: 'butter' },
     ],
   },
   {
-    title: 'Intelligence',
+    title: 'NOVA intelligence',
     items: [
-      { label: 'AI Assistant', path: '/assistant', icon: Sparkles, description: 'Ask questions; private ones are answered on this device.', phase: 5 },
-      { label: 'AI Agents', path: '/agents', icon: Bot, description: 'Agents that plan with your data on this device and wait for your approval before changing anything.', phase: 6 },
-      { label: 'Personal Memory', path: '/memory', icon: BrainCircuit, description: 'Inspect and control what NOVA remembers.', phase: 5 },
-      { label: 'Knowledge Graph', path: '/knowledge', icon: Network, description: 'How your tasks, events, documents and money connect.', phase: 8 },
-    ],
-  },
-  {
-    title: 'Automation',
-    items: [
-      { label: 'Automations', path: '/automations', icon: Workflow, description: 'Trigger-based workflows with approvals.', phase: 9 },
-      { label: 'Activity History', path: '/activity', icon: Activity, description: 'A record of what changed in your workspace, and when.', phase: 4 },
+      { label: 'Chat with NOVA', short: 'Chat', path: '/assistant', icon: MessageCircleHeart, description: 'Your personal AI companion.', tint: 'pink', keywords: 'assistant ask ai' },
+      { label: 'AI Agents', short: 'Agents', path: '/agents', icon: Bot, description: 'Meet the little team working behind the scenes.', tint: 'lavender' },
+      { label: 'My Memory', short: 'Memory', path: '/memory', icon: BrainCircuit, description: 'Everything NOVA remembers for you.', tint: 'sky', keywords: 'personal memory facts' },
+      { label: 'Automations', short: 'Automations', path: '/automations', icon: Workflow, description: 'Let NOVA handle repetitive things.', tint: 'butter' },
     ],
   },
 ]
 
 export const footerNav: NavItem[] = [
-  { label: 'Settings', path: '/settings', icon: Settings, description: 'Profile, theme, AI providers and privacy.', phase: 2 },
-  { label: 'Help & Support', path: '/help', icon: LifeBuoy, description: 'Guides and keyboard shortcuts.', phase: 1 },
+  { label: 'Activity Centre', short: 'Activity', path: '/activity', icon: Activity, description: 'What changed in your space, and when.', tint: 'peach', keywords: 'history log' },
+  { label: 'Settings', short: 'Settings', path: '/settings', icon: Settings, description: 'Your profile, theme, privacy and reminders.', tint: 'lavender' },
 ]
 
 export const allNavItems: NavItem[] = [...navSections.flatMap((s) => s.items), ...footerNav]
+
+/** Tabs on the phone bottom bar; everything else lives under "More". */
+export const mobileTabs = ['/', '/tasks', '/calendar', '/finance', '/assistant']
+
+export function navItemFor(path: string): NavItem {
+  return allNavItems.find((i) => i.path === path) ?? allNavItems[0]
+}

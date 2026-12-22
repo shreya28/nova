@@ -198,6 +198,14 @@
   }
 }
 
+/* Popovers and menus open with a small, quick scale-in. */
+.nova-pop {
+  animation: nova-pop-in 0.16s var(--ease-soft);
+}
+@keyframes nova-pop-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.97); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

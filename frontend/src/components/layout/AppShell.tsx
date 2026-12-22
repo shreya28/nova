@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
+import { motion } from 'motion/react'
 import { Outlet, useLocation } from 'react-router'
+import { NovaProvider } from '../nova/NovaProvider'
+import { MobileTabBar } from './MobileTabBar'
 import { CommandPalette } from './CommandPalette'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
@@ -44,6 +47,7 @@ export function AppShell() {
   }, [location.pathname])
 
   return (
+    <NovaProvider>
     <div className="flex min-h-dvh">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[70] focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:shadow-pop">
         Skip to content
@@ -51,11 +55,16 @@ export function AppShell() {
       <Sidebar collapsed={collapsed} onToggleCollapsed={() => setCollapsed((c) => !c)} mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar onOpenSearch={() => setPaletteOpen(true)} onOpenMobileNav={() => setMobileOpen(true)} />
-        <main id="main" tabIndex={-1} className="flex-1 outline-none">
-          <Outlet />
+        <main id="main" tabIndex={-1} className="flex-1 pb-20 outline-none lg:pb-0">
+          {/* A gentle settle-in on each page change; reduced motion turns it off. */}
+          <motion.div key={location.pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}>
+            <Outlet />
+          </motion.div>
         </main>
       </div>
+      <MobileTabBar onOpenMore={() => setMobileOpen(true)} />
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
     </div>
+    </NovaProvider>
   )
 }

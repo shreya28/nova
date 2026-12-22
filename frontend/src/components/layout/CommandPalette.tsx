@@ -10,6 +10,7 @@ interface Command {
   id: string
   label: string
   hint: string
+  keywords?: string
   group: 'Go to' | 'Actions'
   icon: typeof Search
   run: () => void
@@ -28,6 +29,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         id: `go-${item.path}`,
         label: item.label,
         hint: item.description,
+        keywords: item.keywords ?? '',
         group: 'Go to' as const,
         icon: item.icon,
         run: () => navigate(item.path),
@@ -47,7 +49,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const results = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q) return commands
-    return commands.filter((c) => c.label.toLowerCase().includes(q) || c.hint.toLowerCase().includes(q))
+    return commands.filter((c) => [c.label, c.hint, c.keywords ?? ''].some((t) => t.toLowerCase().includes(q)))
   }, [commands, query])
 
   // The palette is mounted only while open, so state starts fresh each time.
