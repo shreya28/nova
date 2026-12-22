@@ -2,7 +2,117 @@
 
 _Last updated: 22 Dec 2026_
 
-## Current phase: 9 — Automations, notifications, briefing, adaptive scheduling ✅ PASS
+## Current phase: 10 — Production readiness ✅ PASS (all phases complete)
+
+## Checkpoint 10 report
+
+**PHASE:** 10 — Production readiness: images, deployment, observability, backups, security testing, load testing, CI
+
+**COMPLETED FEATURES:**
+- **Production images:**
+  - Backend: multi-stage Temurin 25 build into a layered JRE image, 544 MB. Runs as a non-root user, health check on the management port.
+  - Web: Node build into nginx, 104 MB.
+  - `.dockerignore` keeps `.env*`, data and build output out of both images.
+- **Production-style stack** (`infra/compose.prod.yaml`, ₹0 to run, all on this laptop): web (nginx, 127.0.0.1:8088), backend, Postgres, Redis, Kafka, optional ML service, Prometheus (127.0.0.1:9090), Grafana (127.0.0.1:3300) and Jaeger (127.0.0.1:16686). Only nginx and the monitoring UIs are published, and only on localhost.
+- **Hardening:**
+  - Every container: no-new-privileges, restart policy, rotated logs.
+  - Read-only filesystems for backend, Redis and web.
+  - All capabilities dropped for backend and Redis; the web container keeps three (CHOWN, SETUID, SETGID).
+  - Secrets come only from the gitignored `infra/.env.prod`, generated locally (example file tracked).
+  - Monitoring images pinned to Prometheus v3.17.0, Grafana 13.4.0, Jaeger 2.23.0.
+- **Web security headers:**
+  - Strict CSP: `script-src 'self'`, no inline scripts.
+  - COOP, COEP and CORP, Permissions-Policy, nosniff, no-referrer, frame-ancestors 'none'.
+  - Applied to the page and its static files; no duplicates on API responses.
+- **Request handling:** CORS allows only the app's own origins. The forwarded host is passed through, so 127.0.0.1:8088 and localhost:8088 both work.
+- **Observability:**
+  - Prometheus metrics on an internal-only management port (8081). The public `/actuator/prometheus` returns 401.
+  - Latency histograms feed the p95 charts and the SlowApi alert.
+  - Grafana "NOVA overview" dashboard (10 panels) and 5 alert rules: BackendDown, HighServerErrorRate, SlowApi, PipelineFailures, JvmHeapHigh (promtool: SUCCESS).
+- **Tracing (OpenTelemetry → Jaeger), with privacy safeguards:**
+  - Full URLs, query strings and user agents are redacted.
+  - Errors are exported as their class name only.
+  - Checked in Jaeger: no emails, tokens or search text in traces.
+- **Deploy and rollback** (`scripts/deploy.sh`):
+  - Each deploy builds images tagged by commit, takes a backup, starts the stack and runs a health check (backend healthy, web 200, API 401).
+  - Good deploys are recorded with their schema version. A deploy that fails its health check is not recorded.
+  - Rollback steps back through the history, never re-deploys the version just left, and refuses to cross a database migration unless forced.
+- **Backups** (`scripts/backup.sh`, `scripts/restore.sh`):
+  - Backup: database dump plus document files, checksums and a manifest. Optional AES-256 encryption, streamed so nothing unencrypted touches the disk. Written to a temp folder and renamed only when complete; keeps 7.
+  - `restore.sh --verify` restores into a scratch database and compares row counts.
+  - `restore.sh --apply`:
+    1. Takes a safety backup.
+    2. Restores into a new database and staging folder while the app keeps running.
+    3. Swaps them in, keeping the old database as `nova_prev`.
+    4. Waits until the app is healthy.
+- **Security testing:** OWASP ZAP baseline config (`infra/zap`), gitleaks in CI (pinned v8.30.0) with a reviewed allowlist (one test-only JWT key), Dependabot for Maven, npm, pip, Actions and Docker.
+- **Load testing:** k6 script (`loadtest/nova.js`), 20 users, creates throwaway accounts and deletes them at the end.
+- **CI** (`.github/workflows/ci.yml`):
+  - Backend `mvnw verify`.
+  - Frontend tsc, oxlint, vitest, build and `npm audit`.
+  - ML service pytest.
+  - Both images built plus compose config check.
+  - Secrets scan.
+- **Runbook:** `docs/OPERATIONS.md` covers both stacks, deploy and rollback, backups, monitoring, security posture, testing and CI.
+- **Race condition fixed:** two indexers writing chunks for the same document at once (advisory lock).
+
+**TEST RESULTS:**
+- **Backend:**
+  - Full `mvnw verify` (144 tests) had 6 failures while the machine was overloaded. The Testcontainers database lost its connection; nothing in the code was at fault.
+  - The affected classes were re-run and pass: Events 7/7, Tasks 6/6, Auth 13/13, ObservabilityConfig 2/2.
+  - New regression test for the indexing race passes (Assistant 12/12). It fails without the fix.
+  - Architecture 4/4.
+- **Frontend:** 69/69, tsc and oxlint clean, `npm audit` 0 vulnerabilities.
+- **Live stack:**
+  - Smoke test: page 200 with headers, API 401 without a token, register 201, tasks 200/201, path traversal blocked.
+  - Pipeline: a sample bill went through Kafka to a bill in 10 s; the `nova_pipeline_runs_total` metric was recorded.
+  - Browser: sign-in reaches the dashboard, restored data is shown, no CSP errors.
+- **CORS:** Origin localhost:8088 → 201, 127.0.0.1:8088 → 201, another site → 403.
+- **Deploy and rollback rehearsal:**
+  - Deploy `e4447f5` took 310 s.
+  - Rollback to `1bc17d9` took 159 s; data intact; history popped correctly.
+  - Deploying forward took 247 s.
+  - Deploy `b089cff` took 132 s.
+  - Rollback with nothing older recorded is refused.
+- **Backups:**
+  - Encrypted and plain backups verified. A wrong passphrase fails, and tampering is caught by the checksums.
+  - Applying a corrupt backup failed safely; live data was untouched.
+  - A real restore removed the task created after the backup and restored the document file (served, 130 bytes).
+- **Load (k6, 20 users, about 3 min):** 12,008 requests, 0% failed, checks 100%. Read p95 114 ms (target < 300), write p95 195 ms (target < 500), p99 267 ms.
+- **ZAP baseline:** FAIL 0, WARN 6, PASS 62. Accepted warnings: inline styles, non-storable, suspicious comments, modern web app. Missing Permissions-Policy and COEP were fixed.
+- **gitleaks:** 16 commits scanned, no leaks after allowlisting the test key.
+
+**Issues found and fixed during verification:**
+- **Independent technical audit.** Fixed from it:
+  - Restore used to overwrite live data in place. It now restores into a new database and swaps, with a safety backup first.
+  - Rollback could re-deploy the version just left and ignored migrations. It is now a stack with a schema check.
+  - Exception messages could reach traces. Now class names only.
+  - CORS rejected 127.0.0.1:8088. The forwarded host is now passed through and both origins are allowed.
+  - A failed backup could look complete. Backups are now built in a temp folder; encryption is streamed; retention counts only complete backups.
+  - Monitoring images were unpinned and the gitleaks version floated. Both pinned.
+  - Duplicate security headers on API responses; extra web container capabilities; example env file untracked; manifest showed the wrong schema version; `.env.*` not excluded from images.
+- **During verification:**
+  - Redis crash-looped with all capabilities dropped (now runs as its own user).
+  - OTLP metric export spammed errors (turned off; Prometheus scrapes instead).
+  - Latency charts were empty (histograms enabled).
+  - The 5xx chart was empty when there were no errors (`or vector(0)`).
+  - Grafana's port clashed with another local app (moved to 3300).
+  - The theme script was blocked by the strict CSP (moved to `/theme-init.js`).
+
+**STATUS:** PASS
+
+**UNRESOLVED ISSUES / LIMITS:**
+- **Shared laptop:** this machine is shared with other projects. When RAM runs out, Docker slows badly: image builds took up to 25 minutes, the backend took up to 264 s to start, and Docker Desktop failed once (fixed with `wsl --shutdown`). Under that pressure Kafka's single node can lose contact with itself and restart. Longer timeouts help but don't remove this; it recovers on its own.
+- **Old image start hang:** image `64f4222-dirty` sometimes hung at start; later images start reliably.
+- **Inline styles:** the CSP still allows inline styles (`style-src 'unsafe-inline'`), which the UI library needs.
+- **CI on GitHub:** checked after this push (see below).
+- **k6 outlier:** one 13.7 s request while the host CPU was saturated.
+- **Backup and rollback limits:**
+  - Rollback needs the old images on this machine.
+  - After a restore, Redis counters and Kafka offsets are not rewound.
+  - Backups stay on this laptop unless copied elsewhere.
+- **Not internet-facing:** NOVA is set up for localhost. Exposing it would need TLS, a domain and a review of the auth limits.
+
 
 ## Checkpoint 9 report
 
@@ -446,3 +556,4 @@ Audited 20 Dec 2026 on the development machine (Windows 11).
 | 7 | PASS | 22 Dec 2026 |
 | 8 | PASS | 22 Dec 2026 |
 | 9 | PASS | 22 Dec 2026 |
+| 10 | PASS | 22 Dec 2026 |
