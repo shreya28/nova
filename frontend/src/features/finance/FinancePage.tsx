@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { CheckCircle2, ChevronLeft, ChevronRight, Info, Plus, Receipt, Repeat, ShieldCheck, Trash2, Upload, Wallet } from 'lucide-react'
+import { CheckCircle2, ChevronLeft, ChevronRight, Info, PiggyBank, Plus, Receipt, Repeat, ShieldCheck, Trash2, Upload, Wallet } from 'lucide-react'
 import { lazy, Suspense, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useSession } from '../../app/session'
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, IconButton, InlineAlert, Input, LoadingCard, PageHeader, Progress, Select, Skeleton } from '../../components/ui/primitives'
@@ -35,13 +35,13 @@ export function FinancePage() {
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-      <PageHeader title="Finance" icon={Wallet} description="Spending, bills, subscriptions and budgets. Amounts in ₹." />
-      <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-xs text-fg-muted" role="note">
-        <ShieldCheck className="mt-px size-4 shrink-0 text-success" aria-hidden />
+      <PageHeader title="My Money" icon={PiggyBank} tint="mint" description="Bills, subscriptions and spending, all in one calm place. Amounts in ₹." />
+      <div className="mt-4 flex items-start gap-2.5 rounded-2xl bg-mint/50 px-4 py-3 text-sm text-fg-muted dark:bg-mint/25" role="note">
+        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-mint-ink" aria-hidden />
         <p>NOVA only records what you enter or import. It never connects to your bank, never moves money and never pays bills for you.</p>
       </div>
 
-      <div role="tablist" aria-label="Finance sections" className="mt-5 flex gap-1 overflow-x-auto border-b border-border">
+      <div role="tablist" aria-label="Money sections" className="mt-5 flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-surface-2 p-1">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -51,7 +51,7 @@ export function FinancePage() {
             aria-selected={tab === t.id}
             aria-controls={`panel-${t.id}`}
             onClick={() => setTab(t.id)}
-            className={clsx('-mb-px border-b-2 px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors', tab === t.id ? 'border-accent text-fg' : 'border-transparent text-fg-subtle hover:text-fg')}
+            className={clsx('h-8 shrink-0 rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors', tab === t.id ? 'bg-surface text-fg shadow-card' : 'text-fg-muted hover:text-fg')}
           >
             {t.label}
           </button>
@@ -95,7 +95,7 @@ function Overview({ month, setMonth, maxMonth }: { month: string; setMonth: (m: 
         </Card>
       ) : data && empty ? (
         <Card className="mt-4">
-          <EmptyState icon={Wallet} title="No transactions yet" description="Add a transaction or import a CSV bank statement from the Transactions tab to see your summary." />
+          <EmptyState tint="mint" icon={Wallet} title="No transactions yet" description="Add a transaction or import a CSV bank statement from the Transactions tab to see your summary." />
         </Card>
       ) : data ? (
         <>
@@ -272,7 +272,7 @@ function Transactions({ today }: { today: string }) {
           </Card>
         ) : !tx.data?.items.length ? (
           <Card>
-            <EmptyState icon={Receipt} title="No transactions in the last 90 days" description="Add one manually or import a CSV statement." />
+            <EmptyState tint="mint" icon={Receipt} title="No transactions in the last 90 days" description="Add one manually or import a CSV statement." />
           </Card>
         ) : (
           <Card className="overflow-x-auto">
@@ -441,7 +441,7 @@ function Bills({ today }: { today: string }) {
           </Card>
         ) : sorted.length === 0 ? (
           <Card>
-            <EmptyState icon={Receipt} title="No bills" description="Add bills here, or upload a bill on the Documents page and NOVA will record it for you." />
+            <EmptyState tint="mint" icon={Receipt} title="No bills" description="Add bills here, or upload a bill on the Documents page and NOVA will record it for you." />
           </Card>
         ) : (
           <Card>
@@ -610,7 +610,7 @@ function Subscriptions({ today }: { today: string }) {
           </Card>
         ) : !subs.data?.length ? (
           <Card>
-            <EmptyState icon={Repeat} title="No subscriptions" description="Track recurring charges so nothing renews by surprise." />
+            <EmptyState tint="mint" icon={Repeat} title="No subscriptions" description="Track recurring charges so nothing renews by surprise." />
           </Card>
         ) : (
           <Card>
@@ -719,7 +719,7 @@ function Budgets() {
           </Card>
         ) : !budgets.data?.length ? (
           <Card>
-            <EmptyState icon={Wallet} title="No budgets" description="Set a monthly limit per category. Progress shows on the Overview tab." />
+            <EmptyState tint="mint" icon={Wallet} title="No budgets" description="Set a monthly limit per category. Progress shows on the Overview tab." />
           </Card>
         ) : (
           <Card>

@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { BarChart3, CalendarClock, Info, LineChart, Search, Sparkles, TrendingUp, X } from 'lucide-react'
+import { CalendarClock, Info, LineChart, Search, Sparkles, TrendingUp, X } from 'lucide-react'
 import { useState } from 'react'
 import { Badge, Card, CardHeader, EmptyState, ErrorState, IconButton, InlineAlert, LoadingCard, PageHeader } from '../../components/ui/primitives'
 import { api, errorMessage } from '../../lib/api'
@@ -28,10 +28,10 @@ export function InsightsPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-      <PageHeader title="Insights" icon={BarChart3} description="Forecasts and patterns from your own data, each with how it was worked out." />
+      <PageHeader title="My Insights" icon={Sparkles} tint="butter" description="Discover patterns and understand yourself. Every number shows how it was worked out." />
       {loading && !data ? (
         <div className="grid gap-5 lg:grid-cols-2">
-          <LoadingCard rows={4} />
+          <LoadingCard rows={4} message="Looking for patterns in your data…" />
           <LoadingCard rows={4} />
         </div>
       ) : error && !data ? (

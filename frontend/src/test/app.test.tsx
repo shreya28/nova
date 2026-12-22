@@ -59,7 +59,7 @@ describe('authentication', () => {
     await user.clear(screen.getByLabelText('Password'))
     await user.type(screen.getByLabelText('Password'), 'correct-horse-battery')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Finance' }, { timeout: 5000 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'My Money' }, { timeout: 5000 })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/finance')
   })
 
@@ -164,6 +164,23 @@ describe('tasks', () => {
     expect(screen.queryByText('Old chore')).not.toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'done' }))
     expect(await screen.findByText('Old chore')).toBeInTheDocument()
+  })
+})
+
+describe('calendar', () => {
+  it('switches between day, week and month views and creates an event', async () => {
+    const user = userEvent.setup()
+    renderAt('/calendar')
+    expect(await screen.findByRole('list', { name: 'Week' })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Month' }))
+    expect(await screen.findByRole('grid', { name: 'Month' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Next month' })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Day' }))
+    expect(await screen.findByText('Free for 9h')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'New event' }))
+    await user.type(screen.getByLabelText('Title'), 'Dentist')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(fake.state.events.map((e) => e.title)).toContain('Dentist'))
   })
 })
 

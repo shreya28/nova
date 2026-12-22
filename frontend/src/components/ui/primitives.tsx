@@ -1,8 +1,9 @@
 import clsx from 'clsx'
 export type { Tint } from './tints'
 import { initialsOf } from '../../lib/format'
-import { AlertTriangle, type LucideIcon } from 'lucide-react'
+import { type LucideIcon } from 'lucide-react'
 import { tintClasses, type Tint } from './tints'
+import { Nova } from '../nova/Nova'
 import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode, Ref, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
 
 /** A rounded tile holding an icon in an area's colours. */
@@ -198,9 +199,7 @@ export function EmptyState({ icon: Icon, title, description, action, tint = 'lav
 export function ErrorState({ title = 'Something went wrong', description, onRetry }: { title?: string; description: string; onRetry?: () => void }) {
   return (
     <div role="alert" className="flex flex-col items-center justify-center px-6 py-12 text-center">
-      <div className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-danger-soft">
-        <AlertTriangle className="size-6 text-danger" aria-hidden />
-      </div>
+      <Nova mood="error" size={76} decorative className="mb-3" />
       <h2 className="font-display text-base font-bold text-fg">{title}</h2>
       <p className="mt-1 max-w-sm text-sm text-fg-subtle">{description}</p>
       {onRetry && (

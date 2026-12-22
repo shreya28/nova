@@ -1,5 +1,6 @@
 import clsx from 'clsx'
-import { CheckCircle2, CheckSquare, Circle, Clock, Lock, Plus, Repeat, Search, Sparkles, Trash2 } from 'lucide-react'
+import { Check, Clock, ListChecks, Lock, Plus, Repeat, Search, Sparkles, Trash2, Wand2 } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useSession } from '../../app/session'
 import { Badge, Button, Card, EmptyState, ErrorState, Field, IconButton, InlineAlert, Input, LoadingCard, PageHeader, Select, Textarea } from '../../components/ui/primitives'
@@ -7,6 +8,9 @@ import { api, errorMessage } from '../../lib/api'
 import { formatDate, formatTime, isoToZoned, relativeDue, zonedToIso } from '../../lib/format'
 import type { Page, Task, TaskDraft, TaskSuggestion } from '../../lib/types'
 import { useApi } from '../../lib/useApi'
+import { Nova } from '../../components/nova/Nova'
+import { useNova } from '../../components/nova/nova-context'
+import { useToast } from '../../components/ui/toast-context'
 
 type Filter = 'open' | 'done' | 'all'
 
@@ -32,6 +36,8 @@ export function TasksPage() {
   const { data, error, loading, reload, setData } = useApi<Page<Task>>(path)
   const [actionError, setActionError] = useState<string>()
   const [editing, setEditing] = useState<string | null>(null)
+  const nova = useNova()
+  const toast = useToast()
 
   const tasks = useMemo(() => (data?.items ?? []).filter((t) => (filter === 'open' ? t.status !== 'DONE' : true)), [data, filter])
   const openIds = useMemo(() => new Set((data?.items ?? []).filter((t) => t.status !== 'DONE').map((t) => t.id)), [data])
@@ -46,8 +52,19 @@ export function TasksPage() {
       const updated = await api.post<Task>(`/tasks/${t.id}/${t.status === 'DONE' ? 'reopen' : 'complete'}`)
       replace(updated)
       if (updated.recurrenceRule && updated.status === 'DONE') reload() // next occurrence was created
+      if (updated.status === 'DONE') {
+        const left = openIds.size - 1
+        toast.show({
+          title: left === 0 ? 'Every task done. Amazing!' : ['Yay! One less thing to worry about.', 'Done and dusted!', 'Look at you go!'][Math.floor(Math.random() * 3)],
+          description: `“${t.title}” is complete.${updated.recurrenceRule ? ' The next one is already lined up.' : ''}`,
+          tone: 'success',
+          mood: left === 0 ? 'proud' : 'excited',
+        })
+        nova.flash(left === 0 ? 'proud' : 'excited', left === 0 ? 'All tasks done. So proud of you!' : 'Nice one! Ticked off.', 4000)
+      }
     } catch (e) {
       setActionError(errorMessage(e))
+      nova.flash('error', 'Hmm, that didn’t save. Mind trying again?')
     }
   }
 
@@ -64,12 +81,12 @@ export function TasksPage() {
 
   return (
     <div className="mx-auto max-w-[960px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-      <PageHeader title="My Tasks" icon={CheckSquare} description="Type naturally: “Pay rent on 1 Jan 9am every month !high ~10m”." />
+      <PageHeader title="My Tasks" icon={ListChecks} tint="lavender" description="Everything you need to get done. Just type it the way you’d say it." />
 
       <QuickAdd timezone={user.timezone} onCreated={reload} />
 
       <div className="mt-5 flex flex-wrap items-center gap-2">
-        <div role="tablist" aria-label="Filter tasks" className="inline-flex rounded-lg border border-border bg-surface p-0.5 shadow-card">
+        <div role="tablist" aria-label="Filter tasks" className="inline-flex rounded-full bg-surface-2 p-1">
           {(['open', 'done', 'all'] as Filter[]).map((f) => (
             <button
               key={f}
@@ -77,15 +94,15 @@ export function TasksPage() {
               type="button"
               aria-selected={filter === f}
               onClick={() => setFilter(f)}
-              className={clsx('h-7 rounded-md px-3 text-xs font-medium capitalize transition-colors', filter === f ? 'bg-accent-soft text-accent' : 'text-fg-muted hover:text-fg')}
+              className={clsx('h-8 rounded-full px-4 text-sm font-semibold capitalize transition-colors', filter === f ? 'bg-surface text-fg shadow-card' : 'text-fg-muted hover:text-fg')}
             >
               {f}
             </button>
           ))}
         </div>
         <div className="relative ml-auto w-full sm:w-64">
-          <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-fg-subtle" aria-hidden />
-          <Input aria-label="Search tasks" placeholder="Search tasks" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-8" />
+          <Search className="pointer-events-none absolute top-3 left-3.5 size-4 text-fg-subtle" aria-hidden />
+          <Input aria-label="Search tasks" placeholder="Search tasks" value={query} onChange={(e) => setQuery(e.target.value)} className="rounded-full pl-10" />
         </div>
       </div>
 
@@ -105,18 +122,21 @@ export function TasksPage() {
         ) : tasks.length === 0 ? (
           <Card>
             <EmptyState
-              icon={CheckSquare}
+              icon={ListChecks}
+              tint="lavender"
+              art={!query && filter === 'open' ? <Nova mood="proud" size={88} decorative /> : undefined}
               title={query ? 'No matching tasks' : filter === 'done' ? 'Nothing completed yet' : 'You’re all clear'}
-              description={query ? 'Try a different search.' : 'Add a task above. NOVA understands dates, times, priority and repeats.'}
+              description={query ? 'Try a different search.' : filter === 'done' ? 'Ticked-off tasks will collect here.' : 'Nothing on your plate. Add a task above whenever you’re ready.'}
             />
           </Card>
         ) : (
           <Card>
             <ul className="divide-y divide-border" aria-label="Tasks">
+              <AnimatePresence initial={false}>
               {tasks.map((t) => {
                 const blocked = t.status !== 'DONE' && t.dependsOn.some((d) => openIds.has(d))
                 return (
-                  <li key={t.id}>
+                  <motion.li key={t.id} layout="position" exit={{ opacity: 0, x: 32, transition: { duration: 0.25 } }}>
                     <TaskRow task={t} blocked={blocked} timezone={user.timezone} onToggle={() => toggle(t)} onDelete={() => remove(t)} onEdit={() => setEditing(editing === t.id ? null : t.id)} expanded={editing === t.id} />
                     {editing === t.id && (
                       <TaskEditor
@@ -129,9 +149,10 @@ export function TasksPage() {
                         onCancel={() => setEditing(null)}
                       />
                     )}
-                  </li>
+                  </motion.li>
                 )
               })}
+              </AnimatePresence>
             </ul>
           </Card>
         )}
@@ -146,20 +167,24 @@ function TaskRow({ task: t, blocked, timezone, onToggle, onDelete, onEdit, expan
   const due = t.dueAt ? relativeDue(t.dueAt) : null
   const p = priorities[t.priority]
   return (
-    <div className="group flex items-start gap-3 px-4 py-3">
-      <button
+    <div className="group flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-surface-hover/60">
+      <motion.button
         type="button"
         onClick={onToggle}
         disabled={blocked}
+        whileTap={{ scale: 0.8 }}
         aria-label={done ? `Mark "${t.title}" as not done` : `Complete "${t.title}"`}
         title={blocked ? 'Finish the tasks this depends on first' : undefined}
-        className="mt-0.5 text-fg-subtle transition-colors hover:text-accent disabled:cursor-not-allowed"
+        className={clsx(
+          'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors disabled:cursor-not-allowed',
+          done ? 'border-success bg-success text-white' : blocked ? 'border-border bg-surface-2 text-fg-faint' : 'border-border-strong text-transparent hover:border-success hover:bg-success-soft hover:text-success',
+        )}
       >
-        {done ? <CheckCircle2 className="size-[18px] text-success" aria-hidden /> : blocked ? <Lock className="size-[18px]" aria-hidden /> : <Circle className="size-[18px]" aria-hidden />}
-      </button>
+        {blocked && !done ? <Lock className="size-3" aria-hidden /> : <Check className="size-3.5" strokeWidth={3} aria-hidden />}
+      </motion.button>
       <button type="button" onClick={onEdit} aria-expanded={expanded} className="min-w-0 flex-1 text-left">
-        <p className={clsx('text-xs font-medium', done ? 'text-fg-subtle line-through' : 'text-fg')}>{t.title}</p>
-        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-2xs text-fg-subtle">
+        <p className={clsx('text-sm font-semibold', done ? 'text-fg-faint line-through decoration-2' : 'text-fg')}>{t.title}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-fg-subtle">
           {t.priority <= 2 && !done && <Badge tone={p.tone}>{p.label}</Badge>}
           {blocked && <Badge tone="warning">Blocked</Badge>}
           {t.dueAt && (
@@ -188,12 +213,14 @@ function QuickAdd({ timezone, onCreated }: { timezone: string; onCreated: () => 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const [last, setLast] = useState<TaskDraft & { id: string }>()
+  const nova = useNova()
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!text.trim()) return
     setBusy(true)
     setError(undefined)
+    const done = nova.busy('thinking', 'Reading your task…')
     try {
       const draft = await api.post<TaskDraft>('/tasks/parse', { text: text.trim() })
       const created = await api.post<Task>('/tasks', {
@@ -209,17 +236,38 @@ function QuickAdd({ timezone, onCreated }: { timezone: string; onCreated: () => 
     } catch (err) {
       setError(errorMessage(err))
     } finally {
+      done()
       setBusy(false)
     }
   }
 
+  const examples = ['Pay rent on 1st every month !high', 'Call mum tomorrow 7pm', 'Renew passport next Friday ~30m']
+
   return (
-    <form onSubmit={submit} className="mt-5">
+    <form onSubmit={submit} className="mt-5 rounded-card bg-lavender/50 p-3 sm:p-4 dark:bg-lavender/30">
       <div className="flex gap-2">
-        <Input aria-label="New task" placeholder="Add a task…" value={text} onChange={(e) => setText(e.target.value)} maxLength={300} className="h-10" />
-        <Button type="submit" variant="primary" icon={Plus} disabled={busy || !text.trim()} className="h-10">
+        <div className="relative flex-1">
+          <Wand2 className="pointer-events-none absolute top-3.5 left-4 size-5 text-lavender-ink" aria-hidden />
+          <Input
+            aria-label="New task"
+            placeholder="What do you need to do?"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            maxLength={300}
+            className="h-12 rounded-full border-transparent pl-12 text-base shadow-card"
+          />
+        </div>
+        <Button type="submit" variant="primary" size="lg" icon={Plus} disabled={busy || !text.trim()}>
           Add
         </Button>
+      </div>
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
+        <span className="text-fg-subtle">Try:</span>
+        {examples.map((x) => (
+          <button key={x} type="button" onClick={() => setText(x)} className="rounded-full bg-surface/80 px-2.5 py-1 font-medium text-lavender-ink hover:bg-surface">
+            {x}
+          </button>
+        ))}
       </div>
       {error && (
         <div className="mt-2">
@@ -227,7 +275,8 @@ function QuickAdd({ timezone, onCreated }: { timezone: string; onCreated: () => 
         </div>
       )}
       {last && !error && (
-        <p className="mt-2 text-2xs text-fg-subtle" role="status">
+        <p className="mt-2.5 flex items-center gap-1.5 text-xs font-medium text-lavender-ink" role="status">
+          <Sparkles className="size-3.5" aria-hidden />
           Added “{last.title}”
           {last.dueAt && ` · due ${formatDate(last.dueAt, timezone, { weekday: 'short', day: 'numeric', month: 'short' })} ${formatTime(last.dueAt, timezone)}`}
           {last.priority && ` · ${priorities[last.priority].label.toLowerCase()} priority`}
@@ -294,7 +343,7 @@ function TaskEditor({ task, timezone, onSaved, onCancel }: { task: Task; timezon
   }
 
   return (
-    <form onSubmit={save} className="space-y-3 border-t border-border bg-surface-2/40 px-4 py-4" aria-label={`Edit ${task.title}`}>
+    <form onSubmit={save} className="space-y-3 border-t border-border bg-surface-2/60 px-4 py-4 sm:px-5" aria-label={`Edit ${task.title}`}>
       <Field label="Title" htmlFor={`title-${id}`}>
         <Input id={`title-${id}`} value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={200} />
       </Field>
@@ -323,7 +372,7 @@ function TaskEditor({ task, timezone, onSaved, onCancel }: { task: Task; timezon
           {suggesting ? 'Suggesting…' : 'Suggest priority and time'}
         </Button>
         {suggestion && (
-          <div className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-xs" role="status">
+          <div className="min-w-0 flex-1 rounded-2xl border border-border bg-surface px-3.5 py-2.5 text-xs" role="status">
             {suggestion.priority == null && suggestion.minutes == null ? (
               <p className="text-fg-muted">No suggestion yet. {suggestion.priorityWhy ?? suggestion.minutesWhy ?? 'Add a few more tasks with priorities and estimates first.'}</p>
             ) : (
@@ -334,12 +383,12 @@ function TaskEditor({ task, timezone, onSaved, onCancel }: { task: Task; timezon
                 <ul className="mt-1 space-y-0.5 text-fg-muted">
                   {suggestion.priority != null && (
                     <li>
-                      <Badge tone={suggestion.priorityMethod === 'ML' ? 'accent' : 'neutral'}>{suggestion.priorityMethod === 'ML' ? 'Learned' : 'Rule'}</Badge> {suggestion.priorityWhy}
+                      <Badge tone={suggestion.priorityMethod === 'ML' ? 'accent' : 'neutral'}>{suggestion.priorityMethod === 'ML' ? 'Learned from your tasks' : 'Simple rule'}</Badge> {suggestion.priorityWhy}
                     </li>
                   )}
                   {suggestion.minutes != null && (
                     <li>
-                      <Badge tone={suggestion.minutesMethod === 'ML' ? 'accent' : 'neutral'}>{suggestion.minutesMethod === 'ML' ? 'Learned' : 'Rule'}</Badge> {suggestion.minutesWhy}
+                      <Badge tone={suggestion.minutesMethod === 'ML' ? 'accent' : 'neutral'}>{suggestion.minutesMethod === 'ML' ? 'Learned from your tasks' : 'Simple rule'}</Badge> {suggestion.minutesWhy}
                     </li>
                   )}
                 </ul>

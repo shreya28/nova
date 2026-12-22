@@ -1,8 +1,10 @@
 import clsx from 'clsx'
-import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, MapPin, Plus, Trash2 } from 'lucide-react'
+import { CalendarHeart, ChevronLeft, ChevronRight, Clock, MapPin, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useSession } from '../../app/session'
-import { Badge, Button, Card, CardHeader, ErrorState, Field, IconButton, InlineAlert, Input, LoadingCard, PageHeader, Textarea } from '../../components/ui/primitives'
+import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, IconButton, InlineAlert, Input, LoadingCard, PageHeader, Tabs, Textarea } from '../../components/ui/primitives'
+import { Nova } from '../../components/nova/Nova'
+import { ScheduleSuggestionsCard } from '../insights/PlanningCards'
 import { api, errorMessage } from '../../lib/api'
 import { addDays, formatLocalDate, formatTime, isoToZoned, todayIn, zonedToIso } from '../../lib/format'
 import type { CalendarEvent, Conflict, Slot } from '../../lib/types'
@@ -15,16 +17,36 @@ function weekStart(date: string): string {
   return addDays(date, dow === 0 ? -6 : 1 - dow)
 }
 
+type View = 'day' | 'week' | 'month'
+
+/** The days a view shows, for the day the person has selected. */
+function daysFor(view: View, selected: string): string[] {
+  if (view === 'day') return [selected]
+  if (view === 'week') return Array.from({ length: 7 }, (_, i) => addDays(weekStart(selected), i))
+  const first = weekStart(selected.slice(0, 8) + '01')
+  return Array.from({ length: 42 }, (_, i) => addDays(first, i))
+}
+
+function addMonths(date: string, n: number): string {
+  const [y, m] = date.split('-').map(Number)
+  const t = new Date(Date.UTC(y, m - 1 + n, 1))
+  return t.toISOString().slice(0, 10)
+}
+
+function duration(minutes: number) {
+  return minutes >= 60 ? `${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${minutes % 60}m` : ''}` : `${minutes}m`
+}
+
 export function CalendarPage() {
   const { user } = useSession()
   const tz = user.timezone
   const today = todayIn(tz)
-  const [anchor, setAnchor] = useState(() => weekStart(today))
+  const [view, setView] = useState<View>('week')
   const [selected, setSelected] = useState(today)
   const [editing, setEditing] = useState<CalendarEvent | 'new' | null>(null)
-  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(anchor, i)), [anchor])
-  const from = zonedToIso(anchor, '00:00', tz)
-  const to = zonedToIso(addDays(anchor, 7), '00:00', tz)
+  const days = useMemo(() => daysFor(view, selected), [view, selected])
+  const from = zonedToIso(days[0], '00:00', tz)
+  const to = zonedToIso(addDays(days[days.length - 1], 1), '00:00', tz)
   const range = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
   const events = useApi<CalendarEvent[]>(`/calendar/events?${range}`)
   const conflicts = useApi<Conflict[]>(`/calendar/conflicts?${range}`)
@@ -53,46 +75,63 @@ export function CalendarPage() {
     slots.reload()
   }
 
-  const weekLabel = `${formatLocalDate(days[0], { day: 'numeric', month: 'short' })} – ${formatLocalDate(days[6], { day: 'numeric', month: 'short', year: 'numeric' })}`
+  function step(dir: -1 | 1) {
+    setSelected(view === 'day' ? addDays(selected, dir) : view === 'week' ? addDays(selected, 7 * dir) : addMonths(selected, dir))
+  }
+
+  const label =
+    view === 'day'
+      ? formatLocalDate(selected, { weekday: 'long', day: 'numeric', month: 'long' })
+      : view === 'week'
+        ? `${formatLocalDate(days[0], { day: 'numeric', month: 'short' })} – ${formatLocalDate(days[6], { day: 'numeric', month: 'short', year: 'numeric' })}`
+        : formatLocalDate(selected, { month: 'long', year: 'numeric' })
+  const unit = view === 'day' ? 'day' : view === 'week' ? 'week' : 'month'
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <PageHeader
-        title="Calendar"
-        icon={CalendarDays}
-        description={`Times shown in ${tz.replace('_', ' ')}.`}
+        title="My Calendar"
+        icon={CalendarHeart}
+        tint="sky"
+        description={`Know what’s happening and when. Times shown in ${tz.replace('_', ' ')}.`}
         actions={
-          <>
-            <div className="flex items-center rounded-lg border border-border bg-surface shadow-card">
-              <IconButton icon={ChevronLeft} label="Previous week" onClick={() => setAnchor(addDays(anchor, -7))} />
-              <span className="min-w-40 px-1 text-center text-xs font-medium tabular-nums" aria-live="polite">
-                {weekLabel}
-              </span>
-              <IconButton icon={ChevronRight} label="Next week" onClick={() => setAnchor(addDays(anchor, 7))} />
-            </div>
-            <Button
-              onClick={() => {
-                setAnchor(weekStart(today))
-                setSelected(today)
-              }}
-            >
-              Today
-            </Button>
-            <Button variant="primary" icon={Plus} onClick={() => setEditing('new')}>
-              New event
-            </Button>
-          </>
+          <Button variant="primary" icon={Plus} onClick={() => setEditing('new')}>
+            New event
+          </Button>
         }
       />
 
+      <div className="mt-5 flex flex-wrap items-center gap-2">
+        <Tabs<View>
+          label="Calendar view"
+          value={view}
+          onChange={setView}
+          items={[
+            { value: 'day', label: 'Day' },
+            { value: 'week', label: 'Week' },
+            { value: 'month', label: 'Month' },
+          ]}
+        />
+        <div className="flex items-center rounded-full border border-border bg-surface">
+          <IconButton icon={ChevronLeft} label={`Previous ${unit}`} onClick={() => step(-1)} />
+          <span className="min-w-44 px-1 text-center text-sm font-bold tabular" aria-live="polite">
+            {label}
+          </span>
+          <IconButton icon={ChevronRight} label={`Next ${unit}`} onClick={() => step(1)} />
+        </div>
+        <Button onClick={() => setSelected(today)} disabled={days.includes(today) && selected === today}>
+          Today
+        </Button>
+      </div>
+
       {(conflicts.data?.length ?? 0) > 0 && (
-        <div className="mt-5 flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-xs text-warning" role="status">
-          <AlertTriangle className="mt-px size-4 shrink-0" aria-hidden />
+        <div className="mt-4 flex items-start gap-3 rounded-card bg-butter/70 px-4 py-3 text-sm dark:bg-butter/40" role="status">
+          <Nova mood="confused" size={44} decorative />
           <div>
-            <p className="font-medium">
-              {conflicts.data!.length} overlapping {conflicts.data!.length === 1 ? 'pair' : 'pairs'} this week
+            <p className="font-display font-extrabold text-fg">
+              Heads up! {conflicts.data!.length === 1 ? 'Two things overlap' : `${conflicts.data!.length} pairs of things overlap`} here
             </p>
-            <ul className="mt-1 space-y-0.5">
+            <ul className="mt-1 space-y-0.5 text-fg-muted">
               {conflicts.data!.map((c) => (
                 <li key={c.first.id + c.second.id}>
                   “{c.first.title}” and “{c.second.title}” overlap {formatTime(c.overlapStart, tz)}–{formatTime(c.overlapEnd, tz)} on{' '}
@@ -119,79 +158,187 @@ export function CalendarPage() {
         </div>
       )}
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_280px]">
-        {events.loading && !events.data ? (
-          <LoadingCard rows={6} />
-        ) : events.error ? (
-          <Card>
-            <ErrorState description={errorMessage(events.error)} onRetry={refresh} />
-          </Card>
-        ) : (
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-7" role="list" aria-label="Week">
-            {days.map((d) => {
-              const list = byDay.get(d) ?? []
-              const isToday = d === today
-              return (
-                <div
-                  role="listitem"
-                  key={d}
-                  className={clsx('flex min-h-36 flex-col rounded-card border bg-surface shadow-card', d === selected ? 'border-accent' : 'border-border')}
-                >
-                  <button type="button" onClick={() => setSelected(d)} aria-pressed={d === selected} className="flex items-baseline justify-between px-3 pt-2.5 pb-1.5 text-left">
-                    <span className="text-2xs font-medium uppercase tracking-wide text-fg-subtle">{formatLocalDate(d, { weekday: 'short' })}</span>
-                    <span className={clsx('flex size-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums', isToday ? 'bg-accent text-accent-fg' : 'text-fg')}>
-                      {Number(d.slice(8))}
-                    </span>
+      <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_300px]">
+        <div className="min-w-0">
+          {events.loading && !events.data ? (
+            <LoadingCard rows={6} message="Fetching your calendar…" />
+          ) : events.error ? (
+            <Card>
+              <ErrorState description={errorMessage(events.error)} onRetry={refresh} />
+            </Card>
+          ) : view === 'month' ? (
+            <MonthGrid days={days} selected={selected} today={today} byDay={byDay} conflictIds={conflictIds} onPick={(d) => setSelected(d)} onOpenDay={(d) => { setSelected(d); setView('day') }} />
+          ) : view === 'week' ? (
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-7" role="list" aria-label="Week">
+              {days.map((d) => (
+                <div role="listitem" key={d} className={clsx('flex min-h-40 flex-col rounded-card border bg-surface', d === selected ? 'border-sky-ink/40 ring-2 ring-sky' : 'border-border')}>
+                  <button type="button" onClick={() => setSelected(d)} aria-pressed={d === selected} className="flex items-center justify-between px-3 pt-3 pb-2 text-left">
+                    <span className="text-xs font-bold text-fg-subtle">{formatLocalDate(d, { weekday: 'short' })}</span>
+                    <span className={clsx('flex size-7 items-center justify-center rounded-full font-display text-sm font-extrabold tabular', d === today ? 'bg-sky-ink text-white' : 'text-fg')}>{Number(d.slice(8))}</span>
                   </button>
-                  <ul className="flex-1 space-y-1 px-2 pb-2">
-                    {list.length === 0 && <li className="px-1 pt-1 text-2xs text-fg-subtle">No events</li>}
-                    {list.map((e) => (
+                  <ul className="flex-1 space-y-1.5 px-2 pb-2">
+                    {(byDay.get(d) ?? []).length === 0 && <li className="px-1.5 pt-1 text-xs text-fg-faint">Free</li>}
+                    {(byDay.get(d) ?? []).map((e) => (
                       <li key={e.id}>
-                        <button
-                          type="button"
-                          onClick={() => setEditing(e)}
-                          className={clsx(
-                            'w-full rounded-md border-l-2 px-2 py-1.5 text-left transition-colors hover:bg-surface-hover',
-                            conflictIds.has(e.id) ? 'border-l-warning bg-warning-soft/60' : 'border-l-accent bg-accent-soft/40',
-                          )}
-                        >
-                          <p className="truncate text-xs font-medium text-fg">{e.title}</p>
-                          <p className="text-2xs tabular-nums text-fg-subtle">{e.allDay ? 'All day' : `${formatTime(e.startsAt, tz)} – ${formatTime(e.endsAt, tz)}`}</p>
-                        </button>
+                        <EventChip event={e} tz={tz} conflict={conflictIds.has(e.id)} onOpen={() => setEditing(e)} />
                       </li>
                     ))}
                   </ul>
                 </div>
-              )
-            })}
-          </div>
-        )}
+              ))}
+            </div>
+          ) : (
+            <DayAgenda events={byDay.get(selected) ?? []} slots={slots.data ?? []} tz={tz} conflictIds={conflictIds} onOpen={(e) => setEditing(e)} />
+          )}
+        </div>
 
-        <Card>
-          <CardHeader title="Free time" description={`${formatLocalDate(selected, { weekday: 'long', day: 'numeric', month: 'short' })} · 9:00–18:00`} />
-          <div className="px-5 pb-5">
-            {slots.loading && !slots.data ? (
-              <p className="text-xs text-fg-subtle">Checking…</p>
-            ) : slots.error ? (
-              <InlineAlert>{errorMessage(slots.error)}</InlineAlert>
-            ) : (slots.data?.length ?? 0) === 0 ? (
-              <p className="text-xs text-fg-subtle">No free slots of 30 minutes or more.</p>
-            ) : (
-              <ul className="space-y-1.5">
-                {slots.data!.map((s) => (
-                  <li key={s.start} className="flex items-center justify-between rounded-md bg-success-soft/60 px-2.5 py-1.5 text-xs">
-                    <span className="tabular-nums text-fg">
-                      {formatTime(s.start, tz)} – {formatTime(s.end, tz)}
-                    </span>
-                    <Badge tone="success">{s.minutes >= 60 ? `${Math.floor(s.minutes / 60)}h${s.minutes % 60 ? ` ${s.minutes % 60}m` : ''}` : `${s.minutes}m`}</Badge>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </Card>
+        <div className="space-y-5">
+          <Card tint="sky">
+            <CardHeader title="Free time" tint="mint" icon={Clock} description={`${formatLocalDate(selected, { weekday: 'long', day: 'numeric', month: 'short' })}, in your working hours`} />
+            <div className="px-5 pb-5">
+              {slots.loading && !slots.data ? (
+                <p className="text-sm text-fg-subtle">Checking…</p>
+              ) : slots.error ? (
+                <InlineAlert>{errorMessage(slots.error)}</InlineAlert>
+              ) : (slots.data?.length ?? 0) === 0 ? (
+                <p className="text-sm text-fg-subtle">No free gaps of 30 minutes or more. A full day!</p>
+              ) : (
+                <ul className="space-y-1.5">
+                  {slots.data!.map((s) => (
+                    <li key={s.start} className="flex items-center justify-between rounded-2xl bg-mint/60 px-3 py-2 text-sm dark:bg-mint/30">
+                      <span className="font-semibold text-fg tabular">
+                        {formatTime(s.start, tz)} – {formatTime(s.end, tz)}
+                      </span>
+                      <Badge tone="success">{duration(s.minutes)}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </Card>
+          <ScheduleSuggestionsCard />
+        </div>
       </div>
     </div>
+  )
+}
+
+function EventChip({ event: e, tz, conflict, onOpen }: { event: CalendarEvent; tz: string; conflict: boolean; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={clsx('w-full rounded-xl px-2.5 py-1.5 text-left transition-transform hover:-translate-y-px', conflict ? 'bg-butter ring-1 ring-butter-ink/30' : 'bg-sky/70 dark:bg-sky/40')}
+    >
+      <p className="truncate text-xs font-bold text-fg">{e.title}</p>
+      <p className="text-2xs text-fg-subtle tabular">{e.allDay ? 'All day' : `${formatTime(e.startsAt, tz)} – ${formatTime(e.endsAt, tz)}`}</p>
+      {conflict && <span className="sr-only">Overlaps another event</span>}
+    </button>
+  )
+}
+
+/** One day as a timeline: events and free gaps in order. */
+function DayAgenda({ events, slots, tz, conflictIds, onOpen }: { events: CalendarEvent[]; slots: Slot[]; tz: string; conflictIds: Set<string>; onOpen: (e: CalendarEvent) => void }) {
+  const items = [
+    ...events.map((e) => ({ kind: 'event' as const, at: e.allDay ? '' : e.startsAt, e })),
+    ...slots.map((s) => ({ kind: 'free' as const, at: s.start, s })),
+  ].sort((a, b) => a.at.localeCompare(b.at))
+  if (!items.length) {
+    return (
+      <Card>
+        <EmptyState icon={CalendarHeart} tint="sky" art={<Nova mood="happy" size={80} decorative />} title="Nothing planned" description="A whole open day. Add an event, or let NOVA suggest when to work on your tasks." />
+      </Card>
+    )
+  }
+  return (
+    <Card>
+      <ol className="relative space-y-2 p-4 sm:p-5" aria-label="Day timeline">
+        {items.map((it) =>
+          it.kind === 'event' ? (
+            <li key={it.e.id} className="flex gap-3">
+              <span className="w-16 shrink-0 pt-2.5 text-right text-xs font-bold text-fg-subtle tabular">{it.e.allDay ? 'All day' : formatTime(it.e.startsAt, tz)}</span>
+              <div className="flex-1">
+                <EventChip event={it.e} tz={tz} conflict={conflictIds.has(it.e.id)} onOpen={() => onOpen(it.e)} />
+                {it.e.location && (
+                  <p className="mt-1 flex items-center gap-1 px-1 text-xs text-fg-subtle">
+                    <MapPin className="size-3" aria-hidden />
+                    {it.e.location}
+                  </p>
+                )}
+              </div>
+            </li>
+          ) : (
+            <li key={it.s.start} className="flex gap-3">
+              <span className="w-16 shrink-0 pt-1.5 text-right text-xs text-fg-faint tabular">{formatTime(it.s.start, tz)}</span>
+              <p className="flex-1 rounded-xl border-2 border-dashed border-mint-ink/25 px-3 py-1.5 text-xs font-semibold text-mint-ink">Free for {duration(it.s.minutes)}</p>
+            </li>
+          ),
+        )}
+      </ol>
+    </Card>
+  )
+}
+
+function MonthGrid({
+  days,
+  selected,
+  today,
+  byDay,
+  conflictIds,
+  onPick,
+  onOpenDay,
+}: {
+  days: string[]
+  selected: string
+  today: string
+  byDay: Map<string, CalendarEvent[]>
+  conflictIds: Set<string>
+  onPick: (d: string) => void
+  onOpenDay: (d: string) => void
+}) {
+  const month = selected.slice(0, 7)
+  return (
+    <Card className="overflow-hidden">
+      <div className="grid grid-cols-7 border-b border-border text-center text-xs font-bold text-fg-subtle">
+        {days.slice(0, 7).map((d) => (
+          <div key={d} className="py-2">
+            {formatLocalDate(d, { weekday: 'short' })}
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-7" role="grid" aria-label="Month">
+        {days.map((d) => {
+          const list = byDay.get(d) ?? []
+          const inMonth = d.startsWith(month)
+          return (
+            <button
+              key={d}
+              type="button"
+              onClick={() => onPick(d)}
+              onDoubleClick={() => onOpenDay(d)}
+              aria-pressed={d === selected}
+              aria-label={`${formatLocalDate(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${list.length} ${list.length === 1 ? 'event' : 'events'}`}
+              className={clsx(
+                'min-h-20 border-r border-b border-border p-1.5 text-left align-top transition-colors last:border-r-0 hover:bg-surface-hover sm:min-h-24',
+                !inMonth && 'bg-surface-2/60 text-fg-faint',
+                d === selected && 'bg-sky/40',
+              )}
+            >
+              <span className={clsx('inline-flex size-6 items-center justify-center rounded-full text-xs font-extrabold tabular', d === today && 'bg-sky-ink text-white')}>{Number(d.slice(8))}</span>
+              <span className="mt-0.5 hidden space-y-0.5 sm:block">
+                {list.slice(0, 2).map((e) => (
+                  <span key={e.id} className={clsx('block truncate rounded-md px-1.5 py-0.5 text-2xs font-semibold', conflictIds.has(e.id) ? 'bg-butter text-butter-ink' : 'bg-sky text-sky-ink')}>
+                    {e.title}
+                  </span>
+                ))}
+                {list.length > 2 && <span className="block px-1.5 text-2xs text-fg-subtle">+{list.length - 2} more</span>}
+              </span>
+              {list.length > 0 && <span className="mt-1 block size-1.5 rounded-full bg-sky-ink sm:hidden" aria-hidden />}
+            </button>
+          )
+        })}
+      </div>
+    </Card>
   )
 }
 
@@ -274,8 +421,8 @@ function EventEditor({ event, defaultDate, timezone, onDone, onCancel }: { event
         </div>
         <Field label="Location" htmlFor="ev-loc">
           <div className="relative">
-            <MapPin className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-fg-subtle" aria-hidden />
-            <Input id="ev-loc" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={300} className="pl-8" />
+            <MapPin className="pointer-events-none absolute top-3 left-3 size-4 text-fg-subtle" aria-hidden />
+            <Input id="ev-loc" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={300} className="pl-9" />
           </div>
         </Field>
         <Field label="Description" htmlFor="ev-desc">
