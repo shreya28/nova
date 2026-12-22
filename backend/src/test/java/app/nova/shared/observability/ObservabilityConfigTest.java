@@ -23,4 +23,17 @@ class ObservabilityConfigTest {
         assertThat(out.getHighCardinalityKeyValue("user_agent.original").getValue()).isEqualTo("redacted");
         assertThat(out.getLowCardinalityKeyValue("uri").getValue()).isEqualTo("/api/v1/documents/search");
     }
+
+    @Test
+    void replacesErrorsWithTheirClassNameOnly() {
+        var context = new Observation.Context();
+        context.setError(new IllegalStateException("Key (email)=(person@example.com) already exists"));
+
+        var out = new ObservabilityConfig().dropPersonalKeys().map(context);
+
+        assertThat(out.getError()).isInstanceOf(ObservabilityConfig.RedactedError.class);
+        assertThat(out.getError().getMessage()).isEqualTo("java.lang.IllegalStateException");
+        assertThat(out.getError().getStackTrace()).isEmpty();
+        assertThat(new ObservabilityConfig().dropPersonalKeys().map(out).getError()).isSameAs(out.getError());
+    }
 }

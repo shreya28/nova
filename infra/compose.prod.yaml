@@ -87,7 +87,7 @@ services:
       REDIS_PORT: 6379
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in infra/.env.prod}
-      NOVA_ALLOWED_ORIGINS: http://localhost:8088
+      NOVA_ALLOWED_ORIGINS: http://localhost:8088,http://127.0.0.1:8088
       # Local AI stays on the host (Ollama); personal data never leaves this machine.
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
@@ -117,6 +117,9 @@ services:
     ports:
       - '127.0.0.1:8088:8080'
     read_only: true
+    # The nginx master needs only these to drop its workers to the unprivileged nginx user.
+    cap_drop: ['ALL']
+    cap_add: ['CHOWN', 'SETUID', 'SETGID']
     tmpfs: ['/var/cache/nginx', '/var/run', '/tmp']
     networks: [internal]
 
@@ -134,7 +137,7 @@ services:
   # ---- observability ----
   prometheus:
     <<: *hardening
-    image: prom/prometheus:${PROMETHEUS_TAG:-latest}
+    image: prom/prometheus:${PROMETHEUS_TAG:-v3.17.0}
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
@@ -148,7 +151,7 @@ services:
 
   grafana:
     <<: *hardening
-    image: grafana/grafana:${GRAFANA_TAG:-latest}
+    image: grafana/grafana:${GRAFANA_TAG:-13.4.0}
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in infra/.env.prod}
@@ -167,7 +170,7 @@ services:
 
   jaeger:
     <<: *hardening
-    image: jaegertracing/jaeger:${JAEGER_TAG:-latest}
+    image: jaegertracing/jaeger:${JAEGER_TAG:-2.23.0}
     ports:
       - '127.0.0.1:16686:16686'
     networks: [internal]

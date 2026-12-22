@@ -139,6 +139,12 @@ management:
   metrics:
     tags:
       application: nova-backend
+    # Publish latency histogram buckets so Prometheus can compute p95/p99 (dashboard and the SlowApi alert need them).
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      slo:
+        http.server.requests: 50ms,100ms,300ms,500ms,1s,3s
 
 springdoc:
   api-docs:

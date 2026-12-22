@@ -1,6 +1,6 @@
 // k6 load test against the production-style stack (http://localhost:8088), with a throwaway account per run.
 //   docker run --rm -i --add-host=host.docker.internal:host-gateway -e BASE=http://host.docker.internal:8088 grafana/k6 run - < loadtest/nova.js
-// It exercises the everyday API (reads plus task writes). It deliberately skips AI answers, which run on the local
+// It exercises the everyday API (reads plus task writes); teardown deletes the throwaway accounts and their data. It deliberately skips AI answers, which run on the local
 // model and are limited by this machine's CPU, not by NOVA.
 import http from 'k6/http'
 import { check, group, sleep } from 'k6'
@@ -51,4 +51,12 @@ export default function (data) {
     check(r, { 'task created': (x) => x.status === 201 })
   })
   sleep(1)
+}
+
+// Delete the throwaway accounts (and everything they created) so runs don't pile up test data or end up in backups.
+export function teardown(data) {
+  for (const u of data.users) {
+    const r = http.del(`${BASE}/api/v1/me`, null, { headers: { Authorization: `Bearer ${u.token}` } })
+    check(r, { 'account deleted': (x) => x.status === 204 })
+  }
 }
