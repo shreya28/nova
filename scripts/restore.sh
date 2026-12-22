@@ -68,6 +68,8 @@ elif [ "$MODE" = "--apply" ]; then
      fi
      rm -rf /vol/.incoming'
 
+  # From here on the data is restored; if starting the app fails, say so instead of leaving it unclear.
+  trap 'echo "Data restored from $DIR (previous database kept as nova_prev), but the app did not start. Start it with: docker compose -f infra/compose.prod.yaml --env-file infra/.env.prod up -d" >&2' ERR
   docker compose -p $PROJECT start backend
   backend=$(docker compose -p $PROJECT ps -q backend)
   for _ in $(seq 1 60); do

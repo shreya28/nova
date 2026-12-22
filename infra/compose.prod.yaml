@@ -62,6 +62,14 @@ services:
       KAFKA_BROKER_SESSION_TIMEOUT_MS: 60000
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
       KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+      # On a busy laptop the broker's 2 s heartbeat to its own controller timed out, the broker fenced itself and
+      # reloaded all 50 offsets partitions, which used more CPU, which caused the next timeout (4-5 cores busy while
+      # idle). Longer quorum timeouts break that loop; 3 offsets partitions are plenty for one user.
+      KAFKA_CONTROLLER_QUORUM_REQUEST_TIMEOUT_MS: 15000
+      KAFKA_CONTROLLER_QUORUM_FETCH_TIMEOUT_MS: 30000
+      KAFKA_CONTROLLER_QUORUM_ELECTION_TIMEOUT_MS: 10000
+      KAFKA_BROKER_HEARTBEAT_INTERVAL_MS: 5000
+      KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS: 3
     volumes:
       - kafka-data:/var/lib/kafka/data
     healthcheck:

@@ -1,0 +1,3 @@
+# Test-only JWT key for integration tests (throwaway containers); not a real secret.
+9912d545447bbace429d2fdcc6ddaf7fba7e1c4e:backend/src/test/java/app/nova/support/IntegrationTest.java:generic-api-key:13
+36601f06aab47d1b3b604f0532314c8badcd7d0f:backend/src/test/java/app/nova/support/IntegrationTest.java:generic-api-key:13
