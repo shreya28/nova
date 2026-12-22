@@ -16,14 +16,14 @@
   --nova-fg: #29283a;
   --nova-fg-muted: #5a5770;
   --nova-fg-subtle: #6a6780;
-  --nova-fg-faint: #858296;
+  --nova-fg-faint: #6f6c84; /* darkened from the brief's #858296 to pass WCAG AA 4.5:1 on ivory */
   --nova-border: #efeae2;
   --nova-border-strong: #e2dcd2;
-  --nova-accent: #7462f0;
+  --nova-accent: #6650e6;
   --nova-accent-hover: #6351e6;
   --nova-accent-soft: #efebff;
   --nova-accent-fg: #ffffff;
-  --nova-success: #23845a;
+  --nova-success: #1d7550;
   --nova-success-soft: #e3f6ec;
   --nova-warning: #94600a;
   --nova-warning-soft: #fff4d1;
@@ -33,7 +33,7 @@
   --nova-lavender: #e9e2ff;
   --nova-lavender-ink: #5b47d6;
   --nova-pink: #ffdde8;
-  --nova-pink-ink: #b43a6a;
+  --nova-pink-ink: #a3305c;
   --nova-butter: #fff0b8;
   --nova-butter-ink: #8a6100;
   --nova-mint: #ddf5e8;
@@ -46,7 +46,7 @@
   --nova-shadow: 0 1px 2px rgb(41 40 58 / 0.04);
   --nova-shadow-lg: 0 18px 40px -12px rgb(91 71 214 / 0.22), 0 4px 10px -4px rgb(41 40 58 / 0.08);
   --nova-shadow-float: 0 10px 24px -10px rgb(116 98 240 / 0.35);
-  --nova-chart-1: #7462f0;
+  --nova-chart-1: #6650e6;
   --nova-chart-2: #2f9e6c;
   --nova-chart-3: #e39b2d;
   --nova-chart-grid: #f0ebe3;

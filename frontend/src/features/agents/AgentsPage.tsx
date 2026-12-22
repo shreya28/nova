@@ -210,7 +210,7 @@ export function AgentsPage() {
       <section className="mt-8" aria-labelledby="agents-heading">
         <h2 id="agents-heading" className="text-lg font-extrabold text-fg">Meet your team</h2>
         <p className="mt-1 text-sm text-fg-muted">Switch an agent off to stop it being used. Whatever you choose, changes always need your approval, and no agent can move money or share your data.</p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
           {agents.loading && !agents.data ? <LoadingCard rows={3} />
             : agents.error ? <ErrorState description={errorMessage(agents.error)} onRetry={agents.reload} />
             : agents.data!.map((a) => <AgentCard key={a.key} agent={a} working={activeAgent === a.key} onToggle={() => void toggleAgent(a)} />)}
@@ -428,7 +428,7 @@ function AgentCard({ agent, working, onToggle }: { agent: AgentView; working: bo
             <div>
               <p className="flex items-center gap-1 text-xs font-bold text-fg-subtle"><Eye className="size-3.5" aria-hidden />Can look up</p>
               <ul className="mt-1 flex flex-wrap gap-1.5">
-                {reads.map((t) => <li key={t.name}><Badge>{t.description}</Badge></li>)}
+                {reads.map((t) => <li key={t.name} className="max-w-full"><Badge className="whitespace-normal! rounded-xl! py-1">{t.description}</Badge></li>)}
               </ul>
             </div>
           )}
@@ -436,7 +436,7 @@ function AgentCard({ agent, working, onToggle }: { agent: AgentView; working: bo
             <div>
               <p className="flex items-center gap-1 text-xs font-bold text-fg-subtle"><Pencil className="size-3.5" aria-hidden />Can suggest changes, always asks you first</p>
               <ul className="mt-1 flex flex-wrap gap-1.5">
-                {writes.map((t) => <li key={t.name}><Badge tone="warning">{t.description}</Badge></li>)}
+                {writes.map((t) => <li key={t.name} className="max-w-full"><Badge tone="warning" className="whitespace-normal! rounded-xl! py-1">{t.description}</Badge></li>)}
               </ul>
             </div>
           )}

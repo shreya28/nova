@@ -174,7 +174,7 @@ export function CalendarPage() {
                 <div role="listitem" key={d} className={clsx('flex min-h-40 flex-col rounded-card border bg-surface', d === selected ? 'border-sky-ink/40 ring-2 ring-sky' : 'border-border')}>
                   <button type="button" onClick={() => setSelected(d)} aria-pressed={d === selected} className="flex items-center justify-between px-3 pt-3 pb-2 text-left">
                     <span className="text-xs font-bold text-fg-subtle">{formatLocalDate(d, { weekday: 'short' })}</span>
-                    <span className={clsx('flex size-7 items-center justify-center rounded-full font-display text-sm font-extrabold tabular', d === today ? 'bg-sky-ink text-white' : 'text-fg')}>{Number(d.slice(8))}</span>
+                    <span className={clsx('flex size-7 items-center justify-center rounded-full font-display text-sm font-extrabold tabular', d === today ? 'bg-sky-ink text-white dark:text-bg' : 'text-fg')}>{Number(d.slice(8))}</span>
                   </button>
                   <ul className="flex-1 space-y-1.5 px-2 pb-2">
                     {(byDay.get(d) ?? []).length === 0 && <li className="px-1.5 pt-1 text-xs text-fg-faint">Free</li>}
@@ -324,7 +324,7 @@ function MonthGrid({
                 d === selected && 'bg-sky/40',
               )}
             >
-              <span className={clsx('inline-flex size-6 items-center justify-center rounded-full text-xs font-extrabold tabular', d === today && 'bg-sky-ink text-white')}>{Number(d.slice(8))}</span>
+              <span className={clsx('inline-flex size-6 items-center justify-center rounded-full text-xs font-extrabold tabular', d === today && 'bg-sky-ink text-white dark:text-bg')}>{Number(d.slice(8))}</span>
               <span className="mt-0.5 hidden space-y-0.5 sm:block">
                 {list.slice(0, 2).map((e) => (
                   <span key={e.id} className={clsx('block truncate rounded-md px-1.5 py-0.5 text-2xs font-semibold', conflictIds.has(e.id) ? 'bg-butter text-butter-ink' : 'bg-sky text-sky-ink')}>

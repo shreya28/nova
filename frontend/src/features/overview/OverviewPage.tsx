@@ -233,7 +233,7 @@ export function OverviewPage() {
         />
       </dl>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-5">
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-5 [&>*]:min-w-0">
         <Card className="lg:col-span-3">
           <CardHeader title="Priority tasks" tint="lavender" icon={ListChecks} description="Most urgent first, then soonest due" action={<SeeAll to="/tasks">All tasks</SeeAll>} />
           <div className="px-3 pb-4">
