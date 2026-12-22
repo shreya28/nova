@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { NovaMood } from './moods'
+import { loadPrefs } from '../../features/onboarding/prefs'
 import { NovaContext, type BusyKind, type NovaState } from './nova-context'
 
 const IDLE_MS = 3 * 60_000
@@ -35,6 +36,8 @@ export function NovaProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const flash = useCallback((mood: NovaMood, status: string, ms = 5000) => {
+    // Calm style skips celebratory reactions; problems are always shown.
+    if ((mood === 'excited' || mood === 'proud') && loadPrefs().style === 'calm') return
     if (flashTimer.current) clearTimeout(flashTimer.current)
     setFlashState({ mood, status })
     flashTimer.current = setTimeout(() => setFlashState(null), ms)

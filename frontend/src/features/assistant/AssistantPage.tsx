@@ -2,7 +2,8 @@ import { ArrowUp, FileText, Lock, MessageCircleHeart, MessageSquarePlus, ShieldC
 import { motion } from 'motion/react'
 import { Nova } from '../../components/nova/Nova'
 import { useNova } from '../../components/nova/nova-context'
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { interestPrompts, useOnboarding } from '../onboarding/prefs'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import clsx from 'clsx'
 import { Badge, Button, Card, EmptyState, ErrorState, IconButton, InlineAlert, LoadingCard, PageHeader, Textarea } from '../../components/ui/primitives'
@@ -46,6 +47,13 @@ export function AssistantPage() {
   const endRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const { busy, flash } = useNova()
+  const { prefs } = useOnboarding()
+  // The first suggestion follows the person's interests (picked in onboarding or Settings), if any.
+  const suggestions = useMemo(() => {
+    const picked = prefs.interests.map((i) => interestPrompts[i]).filter(Boolean)
+    if (!picked.length) return SUGGESTIONS
+    return [{ text: picked[0], hint: 'Based on your interests: may use free cloud AI' }, ...SUGGESTIONS.slice(1)]
+  }, [prefs.interests])
   // Nova thinks only while a reply is really on its way.
   const answering = pending !== null
   useEffect(() => (answering ? busy('thinking', 'Thinking about your question…') : undefined), [answering, busy])
@@ -228,7 +236,7 @@ export function AssistantPage() {
                   description={anyCloud ? 'Questions about your documents, money, tasks or memory stay on this device.' : 'Every answer is produced on this device. Add free API keys to .env to use cloud AI for general questions.'}
                 />
                 <ul className="mt-2 grid w-full max-w-2xl gap-2 sm:grid-cols-3">
-                  {SUGGESTIONS.map((sg) => (
+                  {suggestions.map((sg) => (
                     <li key={sg.text}>
                       <button type="button" onClick={() => void send(sg.text)} className="h-full w-full rounded-2xl bg-pink/45 p-3.5 text-left text-sm font-semibold text-fg transition-transform hover:-translate-y-0.5 hover:bg-pink/70 dark:bg-pink/25">
                         {sg.text}

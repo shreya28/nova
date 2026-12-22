@@ -128,7 +128,7 @@ export function OverviewPage() {
       tasks.setData((p) => p && { ...p, items: p.items.map((x) => (x.id === u.id ? u : x)) })
       if (u.recurrenceRule) tasks.reload()
       const left = open.length - 1
-      toast.show({ title: left === 0 ? 'All done. Look at you go!' : 'Yay! One less thing to worry about.', description: `“${t.title}” is done.`, tone: 'success', mood: left === 0 ? 'proud' : 'excited' })
+      toast.show({ title: left === 0 ? 'All done. Look at you go!' : 'Yay! One less thing to worry about.', description: `“${t.title}” is done.`, tone: 'success', calmTitle: 'Task completed.', mood: left === 0 ? 'proud' : 'excited' })
       nova.flash(left === 0 ? 'proud' : 'excited', left === 0 ? 'Every task done. So proud of you!' : 'Nice one! Ticked off.', 4000)
     } catch (e) {
       setActionError(errorMessage(e))

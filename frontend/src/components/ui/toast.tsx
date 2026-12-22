@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ToastContext, type Toast } from './toast-context'
 import { Nova } from '../nova/Nova'
+import { loadPrefs } from '../../features/onboarding/prefs'
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
@@ -12,7 +13,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback(
     (t: Omit<Toast, 'id'>) => {
       const id = next.current++
-      setToasts((ts) => [...ts.slice(-2), { ...t, id }])
+      // Calm style: plain wording and no bouncing Nova for celebrations.
+      const calm = loadPrefs().style === 'calm' && (t.mood === 'excited' || t.mood === 'proud')
+      const shown = calm ? { ...t, title: t.calmTitle ?? 'Done.', mood: undefined } : t
+      setToasts((ts) => [...ts.slice(-2), { ...shown, id }])
       setTimeout(() => dismiss(id), t.tone === 'danger' ? 7000 : 4200)
     },
     [dismiss],

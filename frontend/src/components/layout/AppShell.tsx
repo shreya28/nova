@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
 import { Outlet, useLocation } from 'react-router'
 import { NovaProvider } from '../nova/NovaProvider'
+import { OnboardingProvider } from '../../features/onboarding/OnboardingProvider'
 import { MobileTabBar } from './MobileTabBar'
 import { CommandPalette } from './CommandPalette'
 import { Sidebar } from './Sidebar'
@@ -48,6 +49,7 @@ export function AppShell() {
 
   return (
     <NovaProvider>
+    <OnboardingProvider>
     <div className="flex min-h-dvh">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[70] focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:shadow-pop">
         Skip to content
@@ -65,6 +67,7 @@ export function AppShell() {
       <MobileTabBar onOpenMore={() => setMobileOpen(true)} />
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
     </div>
+    </OnboardingProvider>
     </NovaProvider>
   )
 }

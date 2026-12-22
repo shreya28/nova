@@ -58,6 +58,7 @@ export function TasksPage() {
           title: left === 0 ? 'Every task done. Amazing!' : ['Yay! One less thing to worry about.', 'Done and dusted!', 'Look at you go!'][Math.floor(Math.random() * 3)],
           description: `“${t.title}” is complete.${updated.recurrenceRule ? ' The next one is already lined up.' : ''}`,
           tone: 'success',
+          calmTitle: 'Task completed.',
           mood: left === 0 ? 'proud' : 'excited',
         })
         nova.flash(left === 0 ? 'proud' : 'excited', left === 0 ? 'All tasks done. So proud of you!' : 'Nice one! Ticked off.', 4000)

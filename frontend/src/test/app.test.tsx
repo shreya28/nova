@@ -34,6 +34,8 @@ const LIVE = new Set(['/tasks', '/calendar', '/finance', '/documents', '/setting
 
 beforeEach(() => {
   localStorage.clear()
+  // Existing behaviour is tested as a returning user; the welcome flow has its own tests below.
+  localStorage.setItem(`nova.onboarding:${sampleUser.id}`, 'done')
   document.documentElement.classList.remove('dark')
   fake = createFakeApi()
   vi.stubGlobal('fetch', vi.fn(fake.handler))
@@ -652,3 +654,56 @@ describe('accessibility', () => {
     expect(result.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`)).toEqual([])
   })
 })
+
+describe('onboarding', () => {
+  it('welcomes a new user, saves name, time zone and quiet hours, then runs the tour', async () => {
+    const user = userEvent.setup()
+    localStorage.removeItem(`nova.onboarding:${sampleUser.id}`)
+    const router = renderAt('/')
+    expect(await screen.findByRole('heading', { name: 'Hey! I’m NOVA.' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Let’s go!' }))
+    expect(await screen.findByRole('heading', { name: 'Here’s how I can help' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    const name = await screen.findByLabelText('What should I call you?')
+    await user.clear(name)
+    await user.type(name, 'Aarav M')
+    await user.type(screen.getByLabelText('From'), '22:00')
+    await user.type(screen.getByLabelText('Until'), '07:00')
+    await user.click(screen.getByRole('button', { name: 'Fitness' }))
+    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
+    expect(await screen.findByRole('heading', { name: /You’re all set, Aarav/ })).toBeInTheDocument()
+    expect(fake.state.calls.find((c) => c.method === 'PATCH' && c.path === '/me')?.body).toMatchObject({ displayName: 'Aarav M' })
+    expect(fake.state.calls.find((c) => c.method === 'PUT' && c.path === '/notifications/settings')?.body).toEqual({ quietStart: '22:00', quietEnd: '07:00' })
+    expect(JSON.parse(localStorage.getItem('nova.prefs')!)).toMatchObject({ interests: ['Fitness'] })
+    await user.click(screen.getByRole('button', { name: 'Show me around' }))
+    expect(localStorage.getItem(`nova.onboarding:${sampleUser.id}`)).toBe('done')
+    expect(await screen.findByRole('dialog', { name: /Tour, step 1 of 9/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(await screen.findByRole('dialog', { name: /step 2 of 9: My Tasks/ })).toBeInTheDocument()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/tasks'))
+    expect(localStorage.getItem('nova.tour')).toBe('1')
+    await user.click(screen.getByRole('button', { name: 'Previous' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    await user.click(screen.getByRole('button', { name: 'Skip the tour' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Tour/ })).not.toBeInTheDocument())
+    expect(localStorage.getItem('nova.tour')).toBeNull()
+  })
+
+  it('can be skipped, and the tour restarted from the account menu', async () => {
+    const user = userEvent.setup()
+    localStorage.removeItem(`nova.onboarding:${sampleUser.id}`)
+    renderAt('/')
+    await user.click(await screen.findByRole('button', { name: 'Skip for now' }))
+    expect(localStorage.getItem(`nova.onboarding:${sampleUser.id}`)).toBe('done')
+    await user.click(screen.getByRole('button', { name: /account menu/i }))
+    await user.click(await screen.findByRole('button', { name: 'Take the tour' }))
+    expect(await screen.findByRole('dialog', { name: /Tour, step 1 of 9: This is Home/ })).toBeInTheDocument()
+  })
+
+  it('uses interests for chat suggestions', async () => {
+    localStorage.setItem('nova.prefs', JSON.stringify({ style: 'cheerful', interests: ['Cooking'] }))
+    renderAt('/assistant')
+    expect(await screen.findByText('Quick vegetarian dinner ideas for a busy weeknight')).toBeInTheDocument()
+  })
+})
+

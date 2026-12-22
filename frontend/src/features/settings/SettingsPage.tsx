@@ -7,15 +7,8 @@ import type { User } from '../../lib/types'
 import { useTheme } from '../../theme/ThemeProvider'
 import { AiPrivacyCard } from './AiPrivacyCard'
 import { QuietHoursCard } from './QuietHoursCard'
-
-function timezones(current: string): string[] {
-  try {
-    const all = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('timeZone') ?? []
-    return all.includes(current) ? all : [current, ...all]
-  } catch {
-    return [current]
-  }
-}
+import { timezones } from '../../lib/timezones'
+import { PersonalisationCard } from '../onboarding/PersonalisationCard'
 
 export function SettingsPage() {
   const { user } = useSession()
@@ -104,6 +97,7 @@ export function SettingsPage() {
 
       <QuietHoursCard />
 
+      <PersonalisationCard />
       <AiPrivacyCard />
 
       <Card className="mt-5">

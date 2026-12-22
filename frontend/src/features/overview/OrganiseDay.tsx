@@ -42,7 +42,7 @@ export function OrganiseDay({ onClose }: { onClose: () => void }) {
     try {
       const e = await api.post<{ title: string; start: string }>('/insights/schedule-suggestions/accept', { taskId, start, end })
       setData((d) => d && { ...d, items: d.items.filter((s) => s.taskId !== taskId) })
-      toast.show({ title: 'Booked!', description: `“${e.title}” is on your calendar, ${formatDate(e.start, user.timezone, { weekday: 'short' })} at ${formatTime(e.start, user.timezone)}.`, tone: 'success', mood: 'proud' })
+      toast.show({ title: 'Booked!', description: `“${e.title}” is on your calendar, ${formatDate(e.start, user.timezone, { weekday: 'short' })} at ${formatTime(e.start, user.timezone)}.`, tone: 'success', calmTitle: 'Added to your calendar.', mood: 'proud' })
     } catch (err) {
       setError(errorMessage(err))
     } finally {
