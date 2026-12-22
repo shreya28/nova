@@ -1,9 +1,10 @@
-import { Bell, CalendarPlus, FilePlus2, LogOut, Menu, Moon, Plus, Search, Settings, Sparkles, Sun, SquareCheck, User } from 'lucide-react'
+import { CalendarPlus, FilePlus2, LogOut, Menu, Moon, Plus, Search, Settings, Sparkles, Sun, SquareCheck, User } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth, useSession } from '../../app/session'
 import { useTheme } from '../../theme/ThemeProvider'
 import { initialsOf } from '../../lib/format'
 import { Avatar, Button, IconButton, Kbd } from '../ui/primitives'
+import { NotificationBell } from '../../features/notifications/NotificationBell'
 import { Popover } from './Popover'
 
 const quickActions = [
@@ -73,23 +74,7 @@ export function TopBar({ onOpenSearch, onOpenMobileNav }: { onOpenSearch: () => 
           </Button>
         </span>
 
-        <Popover
-          trigger={({ open, toggle: t, id }) => (
-            <span className="relative">
-              <IconButton icon={Bell} label="Notifications" onClick={t} aria-expanded={open} aria-controls={id} />
-            </span>
-          )}
-          className="w-80"
-        >
-          {() => (
-            <div>
-              <div className="border-b border-border px-4 py-3">
-                <h2 className="text-[13px] font-semibold">Notifications</h2>
-              </div>
-              <p className="px-4 py-6 text-center text-xs text-fg-subtle">No notifications. Reminders for bills, deadlines and conflicts arrive with automations (Phase 9).</p>
-            </div>
-          )}
-        </Popover>
+        <NotificationBell />
 
         <IconButton icon={resolved === 'dark' ? Sun : Moon} label={resolved === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={toggle} />
 

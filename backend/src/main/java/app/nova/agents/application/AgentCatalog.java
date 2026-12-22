@@ -18,7 +18,7 @@ public final class AgentCatalog {
             new AgentInfo("documents", "Document Intelligence", "Finds answers in your uploaded documents.", true, null, true),
             new AgentInfo("predictive", "Predictive Intelligence", "Forecasts month-end spending, spots unusual expenses and works out what-ifs. Read-only.", true, null, true),
             new AgentInfo("wellness", "Wellness & Routine", "Compares your workload with your free time and describes when you usually get things done. Read-only.", true, null, true),
-            new AgentInfo("notification", "Notification", "Composes reminders and respects quiet hours.", false, 9, true));
+            new AgentInfo("notification", "Notification", "Sets in-app reminders, daily briefings and bill reminders, and respects quiet hours. Never sends anything outside NOVA.", true, null, true));
 
     public static Optional<AgentInfo> find(String key) {
         return ALL.stream().filter(a -> a.key().equals(key)).findFirst();

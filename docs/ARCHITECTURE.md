@@ -54,7 +54,8 @@ Each module is a top-level package under `one.nova` (final package name confirme
 | `memory` | User-visible memory items with source and category. Implemented inside `intelligence` (Phase 5) to avoid a dependency cycle: the assistant reads memories and memories need the local embedding model. |
 | `intelligence` | LLM gateway, prompt templates, RAG retrieval, structured output parsing |
 | `agents` | Orchestrator, agent definitions, tool registry, permissions, approvals, run history |
-| `automations` | Triggers, conditions, actions, executions |
+| `pipelines` | Document → bill pipeline: steps, lineage, quarantine and review, replay, monitoring (Phase 8) |
+| `automations` | Triggers, conditions, actions, executions, approvals; in-app notifications, quiet hours, daily briefing (Phase 9) |
 | `insights` | Aggregations and ML predictions surfaced to the UI |
 | `eventing` | Outbox, Kafka publishing, consumer idempotency, dead-letter handling |
 | `shared` | Error model, auth principal, clock, pagination |
@@ -118,3 +119,9 @@ See [PROJECT_STATUS.md](../PROJECT_STATUS.md#environment) for what is installed 
 - **Honesty gate.** Each model is fitted per user and used only if it beats a simple baseline on held-out data (grouped by task title, so a repeated task can't leak into its own test). Otherwise the backend uses a plain, labelled rule. New users therefore see rules until they have enough history.
 - **Stateless and minimal.** The backend sends only the features a model needs; nothing is persisted in the service. The backend keeps only each model's latest evaluation.
 - **Fallback.** If the service is off (no token), unreachable, slow or replies with anything that isn't a model result, every insight still works from rules and says so.
+
+## 8. As built in Phases 8 and 9: pipelines and automations
+
+- **Document → bill pipeline** (`pipelines` module). A Kafka consumer reacts to `document.uploaded` and `document.reclassified`. Each run is one transaction under a per-document advisory lock: CLASSIFY (bills and invoices only) → document-level dedupe → EXTRACT (fixed rules, no AI: amount labels, Indian number formats, several date styles) → VALIDATE (missing or implausible values) → DEDUPE (provider + account + period) → PERSIST. A run that fails validation is quarantined for the user to correct or dismiss; nothing is guessed. Every bill links back to its document and the runs that produced it (lineage). Runs are idempotent per event id, can be replayed, and report counts and timings (`nova.pipeline.runs`, `nova.pipeline.duration`).
+- **Automations** (`automations` module). Rules are "when X (an event or a daily time), if these conditions hold, do Y" where Y is create a task, send an in-app notification, or prepare the daily briefing. Facts for conditions and `{placeholders}` are loaded from the user's own record, never from the event payload. Each trigger runs an automation at most once (unique execution key); a task created by an automation never triggers "task created" automations (no loops). ASK mode stores the planned action and waits for approval. The scheduler claims due rows with `FOR UPDATE SKIP LOCKED`, so several instances are safe. NOVA never sends email, SMS or push: everything stays in the in-app inbox, and quiet hours delay delivery.
+- **Briefing** is built by fixed rules from tasks, calendar, bills, workload, forecast and open reviews; no language model writes it.

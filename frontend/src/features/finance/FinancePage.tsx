@@ -7,6 +7,7 @@ import { api, errorMessage } from '../../lib/api'
 import { formatINR, formatLocalDate, parseRupeesToMinor, todayIn } from '../../lib/format'
 import type { Bill, Budget, Direction, FinanceSummary, ImportResult, Page, Subscription, Transaction } from '../../lib/types'
 import { useApi } from '../../lib/useApi'
+import { LineageDetails } from '../documents/PipelinePanel'
 
 const CategoryChart = lazy(() => import('../../components/charts/FinanceCharts').then((m) => ({ default: m.CategoryChart })))
 const TrendChart = lazy(() => import('../../components/charts/FinanceCharts').then((m) => ({ default: m.TrendChart })))
@@ -440,13 +441,13 @@ function Bills({ today }: { today: string }) {
           </Card>
         ) : sorted.length === 0 ? (
           <Card>
-            <EmptyState icon={Receipt} title="No bills" description="Add bills to track due dates. In a later phase NOVA reads them from uploaded documents." />
+            <EmptyState icon={Receipt} title="No bills" description="Add bills here, or upload a bill on the Documents page and NOVA will record it for you." />
           </Card>
         ) : (
           <Card>
             <ul className="divide-y divide-border">
               {sorted.map((b) => (
-                <li key={b.id} className="group flex items-center gap-3 px-4 py-3">
+                <li key={b.id} className="group flex flex-wrap items-center gap-3 px-4 py-3">
                   <div className="min-w-0 flex-1">
                     <p className={clsx('text-[13px] font-medium', b.status === 'PAID' ? 'text-fg-subtle' : 'text-fg')}>{b.provider}</p>
                     <p className="text-2xs text-fg-subtle">
@@ -466,6 +467,11 @@ function Bills({ today }: { today: string }) {
                     </Button>
                   )}
                   <IconButton icon={Trash2} label={`Delete ${b.provider} bill`} onClick={() => remove(b)} className="opacity-60 group-hover:opacity-100 focus:opacity-100" />
+                  {b.sourceDocumentId && (
+                    <div className="basis-full">
+                      <BillOrigin billId={b.id} />
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
@@ -473,6 +479,17 @@ function Bills({ today }: { today: string }) {
         )}
       </div>
     </div>
+  )
+}
+
+/** Loads where a bill came from only when the user opens it. */
+function BillOrigin({ billId }: { billId: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <details className="text-2xs" onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary className="cursor-pointer text-fg-subtle hover:text-fg">Where this bill came from</summary>
+      <div className="mt-1">{open && <LineageDetails billId={billId} />}</div>
+    </details>
   )
 }
 

@@ -8,6 +8,7 @@ import { api, errorMessage } from '../../lib/api'
 import { addDays, formatINR, formatLocalDate, formatTime, relativeDue, todayIn, zonedToIso } from '../../lib/format'
 import type { Bill, CalendarEvent, FinanceSummary, Page, Slot, Subscription, Task } from '../../lib/types'
 import { useApi } from '../../lib/useApi'
+import { BriefingCard } from './BriefingCard'
 
 function greeting(hour: number) {
   return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
@@ -117,6 +118,8 @@ export function OverviewPage() {
           <InlineAlert>{actionError}</InlineAlert>
         </div>
       )}
+
+      <BriefingCard />
 
       <dl className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile label="Open tasks" value={tasks.data ? String(open.length) : null} sub={tasks.data ? (overdue.length ? `${overdue.length} overdue` : 'None overdue') : undefined} tone={overdue.length ? 'danger' : 'success'} />

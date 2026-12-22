@@ -2,7 +2,109 @@
 
 _Last updated: 22 Dec 2026_
 
-## Current phase: 7 — ML service, insights, Predictive and Wellness agents ✅ PASS
+## Current phase: 9 — Automations, notifications, briefing, adaptive scheduling ✅ PASS
+
+## Checkpoint 9 report
+
+**PHASE:** 9 — Automations, notifications and the Notification agent, daily briefing, adaptive scheduling
+
+**COMPLETED FEATURES:**
+- **Automations** (`automations` module, migration `V8__automations.sql`): "when X, if these conditions hold, do Y". X is one of five events (bill added, task created, event added, document uploaded, bill needs review) or a daily local time. Y is create a task (title template, due date relative to the bill's due date or event day, priority), send an in-app notification, or prepare the daily briefing. Conditions are checked against facts loaded from the user's own record, never from the event payload. Pause/resume, run now (daily ones), edit, delete with confirmation, per-automation history, and a limit of 50 per user.
+- **Safety:** each event or day runs an automation at most once (unique execution key, so Kafka redelivery is harmless). A task an automation created never triggers "task created" automations (no loops). "Ask me before each run" stores exactly what will happen and waits for Approve/Reject. Approving re-checks that the automation is still on, and a due time that has passed by then moves to the next hour. Filled-in text is limited to fit, with a fallback when the placeholders are empty. A failed run is recorded and isn't retried. The scheduler claims due rows with `FOR UPDATE SKIP LOCKED` (safe with several instances), handles time-zone changes and daylight-saving shifts, and runs at most once per day.
+- **Notifications are in-app only.** NOVA never sends email, SMS or push. There is a bell with an unread count (checked every minute while the tab is visible), mark read or all read, and internal links only (enforced by a database check). Quiet hours (Settings, overnight windows supported) hold notifications until the window ends.
+- **Daily briefing:** built by fixed rules from today's events, tasks due and overdue, bills due within 7 days, free time, the spending forecast and open bill reviews. No language model writes it. It appears on Overview and can be delivered each morning by an automation. One stored copy per day, purged after 30 days.
+- **Adaptive scheduling and what-if** (Insights): suggested focus time for open tasks in free gaps (9 am to 7 pm, today and the next two days), sized to the task's estimate, before its due date, preferring the part of the day the user usually finishes tasks. "Book it" adds a calendar block only on request, with 409 if the time is no longer free. The what-if calculator ("Dining −20%") uses the last three complete months.
+- **Notification agent is live:** `notifications.list` and `automations.list` (read); `notifications.remind`, `automations.dailyBriefing` and `automations.billReminders` (write, approval-gated; the proposal says the rule then runs by itself and can be paused). Automations it creates are marked "Set up by an agent". All 8 agents are now live.
+- **Frontend:** the Automations page (templates, editor with conditions and placeholder hints, approvals card, history) replaces the "in development" page. Also added: the notification bell, the briefing card on Overview, the quiet-hours card in Settings, and the scheduling and what-if cards on Insights. Insights and Automations now have the same page padding as the other pages.
+
+**TEST RESULTS:**
+- Backend `mvnw verify`: **142/142 pass** (was 116 at Phase 7). New in Phase 9:
+  - 10 automation integration tests: triggers with conditions met and not met; ASK approval and rejection; pause and resume (nothing replayed); a daily briefing that runs once per day; loop protection; quiet hours and invalid definitions; calendar and document triggers; redelivery of the same event; long and empty filled-in text; approval while paused; isolation, including reject, run, edit and read).
+  - Scheduling suggestions and accept with a 409 on conflict.
+  - 4 rule and quiet-hours unit tests.
+  - The Notification agent creating an automation only after approval.
+  - `automations` added to the architecture rules.
+- Frontend: typecheck, oxlint 0 warnings, **69/69 tests** (6 new plus axe on /automations), production build pass.
+- **Live, localhost test account, fictional sample data:**
+  - A bill reminder created from a template.
+  - Adding "Sample Power Co", ₹1,840 due 10 Jan 2027, created the task "Pay Sample Power Co bill (₹1,840)", Urgent, due Thu 7 Jan at 9:00 am.
+  - A morning briefing with Run now arrived in the bell: "Your briefing for Tuesday is ready", next run 23 Dec at 8:00 am.
+  - Schedule suggestions avoided the 10:00 meeting and started at the next quarter hour.
+  - What-if: Dining ₹2,878 a month, so 20% less saves ₹576 a month (₹6,908 a year).
+  - axe-core in the browser (WCAG 2.0–2.2 A/AA including contrast), fresh page loads: 0 violations on Automations and Overview after one fix.
+
+**Issues found and fixed during verification:**
+- **Independent technical audit.** Fixed from it:
+  - Automations on "event added" never ran (they asked for an unbounded calendar range, which the API rejects).
+  - Approving an old held run failed with a 500 once there were 100+ newer runs.
+  - Filled-in titles could exceed 200 characters, or be empty, and fail.
+  - A missing action or a null condition gave 500 instead of 400.
+  - An optional briefing part failing could have failed the whole run.
+  - Approvals didn't re-check a paused automation.
+  - A time-zone change made one briefing fire at the wrong hour.
+  - "Focus:" titles could exceed 200 characters.
+  - The text said "three working days" but weekends weren't skipped (now "today and the next two days").
+  - The link check allowed `//host`.
+  - Briefings were kept forever (now 30 days).
+- Live check: an in-text link without an underline (axe link-in-text-block); Insights and Automations had no page padding.
+
+**STATUS:** PASS
+
+**UNRESOLVED ISSUES / LIMITS:**
+- Scheduled runs are at most once: if the app stops between claiming a run and finishing it, that day's run is skipped, not repeated. After downtime, a missed daily run happens once when the app is back.
+- Two "Book it" clicks at the same moment in two tabs could double-book (no lock). The second click in the same tab is refused.
+- "Approve: …" notifications stay in the inbox after the decision (they link to the Automations page, which shows the current state).
+- No rate limit on Run now, and the 50-automation limit can be exceeded by simultaneous creates. Both are low risk for a single-user local app.
+- Notifications reach the user only while NOVA is open: there's no push, by design (₹0 cost and no outbound messages).
+
+**NEXT STEPS:** Phase 10: production Dockerfiles, CI, observability (Prometheus, Grafana, OpenTelemetry), backups, load and security testing, deployment and rollback rehearsal.
+
+## Checkpoint 8 report
+
+**PHASE:** 8 — Data pipelines: document → bill end to end, lineage, quarantine, monitoring
+
+**COMPLETED FEATURES:**
+- **Pipeline** (`pipelines` module, migration `V7__pipelines.sql`): triggered by `document.uploaded` and `document.reclassified` through Kafka. Each run is one transaction under a per-document advisory lock, with these steps:
+  - CLASSIFY: bills and invoices only.
+  - Document-level dedupe.
+  - EXTRACT: fixed rules, no AI. Amount labels in priority order; ₹ / Rs. / INR and lakh-style commas; ISO, day-first, "5th Jan 2027" and "Jan 9, 2027" dates; account numbers with spaced digit groups; billing period as YYYY-MM.
+  - VALIDATE: missing or implausible amount, currency or due date.
+  - DEDUPE: provider + account + period.
+  - PERSIST.
+  Every step is recorded with its input/output references and timing. Details name fields and reasons, never the values.
+- **Quarantine and review:** a bill that can't be read fully is held, not guessed. The user sees the reasons and what was found, with hints when the provider was guessed or the currency assumed, then corrects and saves it (creates the bill, 201) or dismisses it. At most one open review per document. Changing a document to a non-bill type closes its review.
+- **Lineage:** every bill links to its source document and the runs that produced it. Finance shows "Where this bill came from", loaded only when opened.
+- **Replay and idempotency:** "Run again" re-runs a document and reports DUPLICATE instead of creating a second bill. A redelivered Kafka event is ignored (unique event id).
+- **Monitoring:** pipeline health card (runs in the last 30 days by outcome, average and p95 time, open reviews, recent runs as a step chain). Micrometer counters `nova.pipeline.runs{outcome}` and timer `nova.pipeline.duration`.
+
+**TEST RESULTS:**
+- Backend: extractor unit tests 5/5 (including 10,000-space padding finishing in under 500 ms, look-alike labels, period parsing). Pipeline integration tests 6/6: lineage; replay without a second bill; quarantine then resolve; scanned, non-bill and reclassified documents plus dismiss; duplicate Kafka delivery checked with a sentinel event, not a sleep; isolation.
+- Frontend: 3 pipeline UI tests (review form, step chain and replay, bill lineage).
+- Full suites are reported under Checkpoint 9; Phases 8 and 9 were verified together.
+
+**Issues found and fixed during verification:**
+- **Independent technical audit.** Fixed from it:
+  - A regular expression could take minutes on text with long runs of spaces (measured 81 s for 400 spaces). Now possessive matching, and whitespace runs are collapsed first.
+  - "Important account notice" was read as account "TICE".
+  - "Billing month: Nov 2026, due Dec 15, 2026" was read as period 2015-12.
+  - Resolve and dismiss could race (dismiss now takes the document lock; resolve fails cleanly if the review was closed).
+  - A run could overwrite a dismissed review.
+  - Any database error was reported as "already recorded". Now only the duplicate-bill index is.
+  - A corrected period wasn't normalised.
+  - Resolve returned 200, now 201.
+  - The review form kept old values after a replay.
+  - A failed reload left the review buttons disabled.
+  - Finance loaded lineage for every bill on page load.
+- During development:
+  - "Thank you for your business." was taken as the provider.
+  - Replay after a manual review reopened the review.
+  - "0001 2345" was cut to "0001".
+
+**STATUS:** PASS
+
+**UNRESOLVED ISSUES / LIMITS:**
+- Extraction is rule-based and tuned on fictional sample bills. Unusual layouts go to review, by design, rather than being guessed.
+- When a bill has no account number or period, two different files of the same bill create two bills (there's nothing reliable to match on).
 
 ## Checkpoint 7 report
 
@@ -342,3 +444,5 @@ Audited 20 Dec 2026 on the development machine (Windows 11).
 | 5 | PASS | 20 Dec 2026 |
 | 6 | PASS | 21 Dec 2026 |
 | 7 | PASS | 22 Dec 2026 |
+| 8 | PASS | 22 Dec 2026 |
+| 9 | PASS | 22 Dec 2026 |

@@ -75,7 +75,7 @@ The design above was written before Phase 6. What was built is stricter in place
 - **Runs don't resume.** A run finishes with status `WAITING_APPROVAL`, and each approval is executed on its own. That needs no saved model state, and nothing waits on a thread.
 - **Steps are addressed by `(run_id, ordinal)`**, not a separate step id.
 - **Agents use only the local model.** `LocalModel` has no cloud path, because a plan's arguments can contain personal details.
-- **Agents can be switched off** (tighten only). The Orchestrator can't be switched off. Predictive and Wellness (Phase 7) and Notification (Phase 9) are listed as "In development" and have no tools yet.
+- **Agents can be switched off** (tighten only). The Orchestrator can't be switched off. Predictive and Wellness went live in Phase 7 and Notification in Phase 9. Notification's tools: `notifications.list` and `automations.list` (READ); `notifications.remind`, `automations.dailyBriefing` and `automations.billReminders` (WRITE, so each needs the user's approval; automations it creates are marked as set up by an agent and can be paused or deleted like any other). It never sends anything outside NOVA.
 - **Limits:** 6 runs a minute per user, requests up to 1,000 characters, at most 50 pending approvals.
 - **Guarding against invented details:** a task's due date or priority is dropped unless the request mentions a date or words such as "urgent". An event proposed from a request with no date or time carries a warning that the time was guessed.
 - **The model must plan at least one step.** An optional empty list became a shortcut: clear requests got no plan. The schema now needs one step or an explicit `"none"` with a reason.

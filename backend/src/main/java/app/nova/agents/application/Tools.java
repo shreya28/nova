@@ -96,6 +96,11 @@ public class Tools {
         spec("insights.whatIf", "predictive", Permission.READ, "{category, changePercent: number (-50 means spend half as much)}", "estimate savings or extra cost from changing spending in one category");
         spec("wellness.workload", "wellness", Permission.READ, "{from?: date, to?: date}", "compare tasks due and meetings with free time, day by day");
         spec("wellness.patterns", "wellness", Permission.READ, "{}", "when the user usually gets tasks done, and how often on time");
+        spec("notifications.list", "notification", Permission.READ, "{}", "list the user's recent in-app notifications and reminders");
+        spec("notifications.remind", "notification", Permission.WRITE, "{title, at: datetime}", "propose an in-app reminder at a time (shown inside NOVA only; respects quiet hours)");
+        spec("automations.list", "notification", Permission.READ, "{}", "list the user's automations and whether each is on");
+        spec("automations.dailyBriefing", "notification", Permission.WRITE, "{time: HH:mm}", "propose a daily briefing at a time each day");
+        spec("automations.billReminders", "notification", Permission.WRITE, "{daysBefore: number 1-14}", "propose a reminder task before every new bill is due");
         spec("memory.search", "orchestrator", Permission.READ, "{query}", "search personal facts the user told NOVA to remember (preferences, people, routines)");
     }
 
@@ -105,9 +110,14 @@ public class Tools {
     private final KnowledgeSearch knowledge;
     private final InsightsService insights;
     private final WellnessService wellness;
+    private final app.nova.automations.application.NotificationService notifications;
+    private final app.nova.automations.application.AutomationService automations;
 
     public Tools(CalendarService calendar, TaskService tasks, FinanceService finance, KnowledgeSearch knowledge,
-                 InsightsService insights, WellnessService wellness) {
+                 InsightsService insights, WellnessService wellness, app.nova.automations.application.NotificationService notifications,
+                 app.nova.automations.application.AutomationService automations) {
+        this.notifications = notifications;
+        this.automations = automations;
         this.calendar = calendar;
         this.tasks = tasks;
         this.finance = finance;
@@ -145,6 +155,11 @@ public class Tools {
             case "insights.whatIf" -> whatIf(ctx, a);
             case "wellness.workload" -> workload(ctx, a);
             case "wellness.patterns" -> patterns(ctx);
+            case "notifications.list" -> listNotifications(ctx);
+            case "notifications.remind" -> proposeReminder(ctx, a);
+            case "automations.list" -> listAutomations(ctx);
+            case "automations.dailyBriefing" -> proposeBriefing(ctx, a);
+            case "automations.billReminders" -> proposeBillReminders(ctx, a);
             default -> throw new ToolException("Unknown tool " + name + ".");
         };
     }
@@ -170,6 +185,23 @@ public class Tools {
             case "tasks.complete" -> {
                 Task t = tasks.complete(ctx.userId(), UUID.fromString(args.path("taskId").asString()));
                 yield "Marked “" + t.getTitle() + "” as done.";
+            }
+            case "notifications.remind" -> {
+                Instant at = Instant.parse(args.path("at").asString());
+                Instant shown = notifications.notifyAt(ctx.userId(), "REMINDER", args.path("title").asString(), null, null, null, at);
+                yield "Set a reminder for " + day(ctx, shown) + " " + time(ctx, shown) + (shown.equals(at) ? "." : " (after your quiet hours).");
+            }
+            case "automations.dailyBriefing" -> {
+                var a = automations.create(ctx.userId(), new app.nova.automations.application.AutomationService.Definition("Daily briefing", "SCHEDULE", null,
+                        LocalTime.parse(args.path("time").asString()), List.of(), "BRIEFING", Map.of(), "AUTO"), "AGENT");
+                yield "Turned on a daily briefing at " + a.scheduleTime() + ". You can pause it on the Automations page.";
+            }
+            case "automations.billReminders" -> {
+                int days = args.path("daysBefore").asInt();
+                automations.create(ctx.userId(), new app.nova.automations.application.AutomationService.Definition("Bill reminder " + days + " days before",
+                        "EVENT", "finance.bill_created", null, List.of(), "CREATE_TASK",
+                        Map.of("title", "Pay {provider} bill ({amount})", "dueOffsetDays", -days, "priority", 2), "AUTO"), "AGENT");
+                yield "Turned on bill reminders " + days + " days before each new bill is due.";
             }
             default -> throw new ToolException(name + " can't be approved.");
         };
@@ -265,6 +297,57 @@ public class Tools {
         });
         more(sb, list.size());
         return new Read(sb.toString());
+    }
+
+    // ---- notifications and automations (in-app only: NOVA never sends email, SMS or push)
+
+    private Read listNotifications(Ctx ctx) {
+        var inbox = notifications.inbox(ctx.userId());
+        StringBuilder sb = new StringBuilder(inbox.unread() + " unread notification(s)" + (inbox.heldForQuietHours() > 0 ? ", " + inbox.heldForQuietHours() + " held for quiet hours" : "") + ".");
+        inbox.items().stream().limit(10).forEach(n -> sb.append("\n- ").append(n.read() ? "" : "[unread] ").append(n.title()).append(" (").append(day(ctx, n.deliveredAt())).append(")"));
+        return new Read(sb.toString());
+    }
+
+    private Proposal proposeReminder(Ctx ctx, JsonNode a) {
+        String title = str(a, "title", true, 200);
+        When w = when(ctx, a, "at", true);
+        LocalTime t = w.dateOnly() ? LocalTime.of(9, 0) : w.local().toLocalTime();
+        Instant at = ZonedDateTime.of(w.date(), t, ctx.zone()).toInstant();
+        List<String> warnings = new ArrayList<>();
+        if (at.isBefore(ctx.now())) throw new ToolException("That time has already passed.");
+        Map<String, Object> args = new LinkedHashMap<>();
+        args.put("title", title);
+        args.put("at", at.toString());
+        return new Proposal(args, "Remind you “" + title + "” on " + day(ctx, at) + " at " + time(ctx, at) + " (inside NOVA)", warnings);
+    }
+
+    private Read listAutomations(Ctx ctx) {
+        var list = automations.list(ctx.userId());
+        StringBuilder sb = new StringBuilder(count(list.size(), "automation") + ".");
+        list.forEach(x -> sb.append("\n- ").append(x.name()).append(": ").append("ACTIVE".equals(x.status()) ? "on" : "paused"));
+        return new Read(sb.toString());
+    }
+
+    private Proposal proposeBriefing(Ctx ctx, JsonNode a) {
+        String raw = str(a, "time", true, 5);
+        LocalTime t;
+        try {
+            t = LocalTime.parse(raw.length() == 4 ? "0" + raw : raw);
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new ToolException("Give the time as HH:mm, for example 08:00.");
+        }
+        List<String> warnings = new ArrayList<>();
+        if (automations.list(ctx.userId()).stream().anyMatch(x -> "BRIEFING".equals(x.actionType())))
+            warnings.add("You already have a daily briefing automation.");
+        return new Proposal(new LinkedHashMap<>(Map.of("time", t.toString())), "Turn on a daily briefing at " + t + " (it then runs by itself each day; you can pause it on the Automations page)", warnings);
+    }
+
+    private Proposal proposeBillReminders(Ctx ctx, JsonNode a) {
+        int days = intArg(a, "daysBefore", 1, 14, 3);
+        List<String> warnings = new ArrayList<>();
+        if (automations.list(ctx.userId()).stream().anyMatch(x -> "finance.bill_created".equals(x.triggerEvent()) && "CREATE_TASK".equals(x.actionType())))
+            warnings.add("You already have a bill reminder automation.");
+        return new Proposal(new LinkedHashMap<>(Map.of("daysBefore", days)), "Add a reminder task " + days + " days before every new bill is due (it then runs by itself; you can pause it on the Automations page)", warnings);
     }
 
     private Proposal proposeTask(Ctx ctx, JsonNode a) {

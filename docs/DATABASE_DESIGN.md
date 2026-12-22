@@ -59,7 +59,11 @@ PostgreSQL 17 with the `pgvector` extension. Migrations with **Flyway** (version
 |---|---|
 | `model_evaluation` (built in Phase 7, `V6__insights.sql`; replaces the planned `prediction` table) | per user and model: `status`, `version`, `trained_on`, held-out `metrics jsonb` against a baseline, `reason`, `evaluated_at`. Predictions themselves aren't stored: they're cheap to recompute and storing them would keep personal data longer than needed. |
 | `insight_dismissal` (Phase 7) | `user_id`, `transaction_id` (cascade on delete): expenses the user marked "not unusual" |
-| `automation`, `automation_execution` | trigger, conditions (jsonb, schema-validated), actions, `status` (`ACTIVE`/`PAUSED`), execution results |
+| `pipeline_run`, `pipeline_step_run` (Phase 8, `V7__pipelines.sql`) | one row per pipeline run (`trigger` EVENT/REPLAY/REVIEW, unique `event_id` so a redelivered event runs once, `outcome`, timings) and one per step (CLASSIFY → EXTRACT → VALIDATE → DEDUPE → PERSIST, or REVIEW) with input/output references. Details name fields and reasons, never the values. |
+| `document_extraction_issue` (Phase 8) | the quarantine: a document whose bill couldn't be read fully, with reason codes and what was extracted; `NEEDS_REVIEW` → `RESOLVED` (links the bill) or `DISMISSED`. At most one open item per document. |
+| `automation` (Phase 9, `V8__automations.sql`) | `trigger_type` EVENT (one of 5 event types) or SCHEDULE (daily local time), `conditions jsonb` (validated against the trigger's fields), `action_type` CREATE_TASK/NOTIFY/BRIEFING with `action_params jsonb`, `approval_mode` AUTO/ASK, `status`, `origin` USER/AGENT, `next_run_at`, `last_run_at` |
+| `automation_execution` (Phase 9) | unique `(automation_id, trigger_ref)`, so each event or day runs an automation at most once; `status` SUCCEEDED/SKIPPED/FAILED/AWAITING_APPROVAL/REJECTED; `planned jsonb` (exactly what will happen, shown before approval); `output_ref` |
+| `notification`, `notification_settings`, `briefing` (Phase 9) | in-app notifications only (link must be an internal path; `source_ref` unique per user, so retries don't duplicate), quiet hours, and one stored briefing per user per day |
 
 ## Isolation and integrity tests (required at each checkpoint)
 

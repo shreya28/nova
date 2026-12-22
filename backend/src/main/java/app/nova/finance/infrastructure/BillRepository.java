@@ -17,5 +17,6 @@ public interface BillRepository extends JpaRepository<Bill, UUID> {
     List<Bill> findByUserIdOrderByDueOn(UUID userId);
     List<Bill> findByUserIdAndStatusOrderByDueOn(UUID userId, Bill.Status status);
     Optional<Bill> findByIdAndUserId(UUID id, UUID userId);
+    Optional<Bill> findFirstByUserIdAndSourceDocumentIdOrderByCreatedAt(UUID userId, UUID sourceDocumentId);
     Optional<Bill> findByUserIdAndProviderAndAccountRefHashAndBillingPeriod(UUID userId, String provider, String accountRefHash, String billingPeriod);
 }

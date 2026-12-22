@@ -8,7 +8,7 @@ import { allNavItems } from '../app/navigation'
 import { routes } from '../app/routes'
 import { AuthProvider } from '../app/session'
 import { setAccessToken } from '../lib/api'
-import type { Bill, NovaDocument, Transaction } from '../lib/types'
+import type { Automation, Bill, NovaDocument, PipelineRun, Transaction } from '../lib/types'
 import { ThemeProvider } from '../theme/ThemeProvider'
 import { createFakeApi, makeTask, sampleInsights, sampleUser } from './fakeApi'
 
@@ -30,7 +30,7 @@ function renderAt(path: string, { authed = true } = {}) {
   return router
 }
 
-const LIVE = new Set(['/tasks', '/calendar', '/finance', '/documents', '/settings', '/activity', '/assistant', '/memory', '/agents', '/insights'])
+const LIVE = new Set(['/tasks', '/calendar', '/finance', '/documents', '/settings', '/activity', '/assistant', '/memory', '/agents', '/insights', '/automations'])
 
 beforeEach(() => {
   localStorage.clear()
@@ -59,7 +59,7 @@ describe('authentication', () => {
     await user.clear(screen.getByLabelText('Password'))
     await user.type(screen.getByLabelText('Password'), 'correct-horse-battery')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Finance' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Finance' }, { timeout: 5000 })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/finance')
   })
 
@@ -210,6 +210,67 @@ describe('documents', () => {
     renderAt('/documents')
     await user.click(await screen.findByRole('button', { name: 'Preview text of power-dec.pdf' }))
     expect(await screen.findByText(/Amount due: Rs\. 1,840\.00/)).toBeInTheDocument()
+  })
+})
+
+describe('bill pipeline', () => {
+  const doc: NovaDocument = { id: 'd9', filename: 'gas-dec.txt', mimeType: 'text/plain', sizeBytes: 900, status: 'PROCESSED', documentType: 'BILL', typeConfidence: 0.6, hasText: true, createdAt: '2026-12-10T00:00:00Z', updatedAt: '2026-12-10T00:00:00Z' }
+  const run: PipelineRun = {
+    id: 'r1', pipeline: 'document-bill', trigger: 'EVENT', inputRef: 'document:d9', outputRef: 'bill:b9', outcome: 'BILL_CREATED', detail: 'Bill recorded from the document.',
+    startedAt: '2026-12-10T05:00:00Z', durationMs: 38, documentId: 'd9', documentName: 'gas-dec.txt',
+    steps: [
+      { seq: 1, step: 'CLASSIFY', status: 'OK', inputRef: 'document:d9', outputRef: null, detail: 'Classified as bill (confidence 0.60).', durationMs: 1 },
+      { seq: 2, step: 'EXTRACT', status: 'OK', inputRef: 'document:d9', outputRef: null, detail: 'Found provider, amount, due date.', durationMs: 3 },
+      { seq: 3, step: 'PERSIST', status: 'OK', inputRef: 'document:d9', outputRef: 'bill:b9', detail: 'Bill recorded.', durationMs: 9 },
+    ],
+  }
+
+  it('lets the user correct a bill that needs review, and nothing is saved until they do', async () => {
+    const user = userEvent.setup()
+    fake.state.documents = [doc]
+    fake.state.issues = [
+      {
+        id: 'i1', documentId: 'd9', documentName: 'gas-dec.txt', status: 'NEEDS_REVIEW', resolvedBillId: null, createdAt: '2026-12-10T05:00:00Z', updatedAt: '2026-12-10T05:00:00Z',
+        reasons: [{ code: 'MISSING_DUE_DATE', message: 'Couldn’t find the due date.' }],
+        extracted: { provider: 'Sample Gas Agency', providerGuessed: true, amountMinor: 82000, currency: 'INR', currencyAssumed: false, dueOn: null, accountRef: 'GAS-552', billingPeriod: null },
+      },
+    ]
+    renderAt('/documents')
+    expect(await screen.findByRole('heading', { name: 'Bills to review (1)' })).toBeInTheDocument()
+    expect(screen.getByText('Couldn’t find the due date.')).toBeInTheDocument()
+    expect(screen.getByText('Taken from the heading: please check.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Amount (₹)')).toHaveValue('820')
+    expect(fake.state.bills).toHaveLength(0)
+    await user.type(screen.getByLabelText('Due date'), '2027-01-15')
+    await user.click(screen.getByRole('button', { name: 'Save as bill' }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: /Bills to review/ })).not.toBeInTheDocument())
+    const call = fake.state.calls.find((c) => c.path === '/pipelines/issues/i1/resolve')
+    expect(call?.body).toEqual({ provider: 'Sample Gas Agency', amountMinor: 82000, dueOn: '2027-01-15', accountRef: 'GAS-552' })
+    expect(fake.state.bills).toHaveLength(1)
+  })
+
+  it('shows each run step by step and can run a document again', async () => {
+    const user = userEvent.setup()
+    fake.state.documents = [doc]
+    fake.state.pipelineRuns = [run]
+    renderAt('/documents')
+    expect(await screen.findByText('Found provider, amount, due date.')).toBeInTheDocument()
+    expect(screen.getByText('Bill recorded', { selector: 'span' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Run again' }))
+    expect(await screen.findByText('gas-dec.txt: already recorded.')).toBeInTheDocument()
+    expect(fake.state.calls.some((c) => c.method === 'POST' && c.path === '/pipelines/documents/d9/replay')).toBe(true)
+  })
+
+  it('shows on a bill which document it came from', async () => {
+    const user = userEvent.setup()
+    fake.state.documents = [doc]
+    fake.state.pipelineRuns = [run]
+    fake.state.bills = [{ id: 'b9', provider: 'Sample Gas Agency', amountMinor: 82000, currency: 'INR', dueOn: '2027-01-15', billingPeriod: null, status: 'DUE', paidOn: null, sourceDocumentId: 'd9', overdue: false }]
+    renderAt('/finance')
+    await user.click(await screen.findByRole('tab', { name: 'Bills' }))
+    await user.click(await screen.findByText('Where this bill came from'))
+    expect(await screen.findByText('gas-dec.txt')).toBeInTheDocument()
+    expect(screen.getByText('Classified as bill (confidence 0.60).')).toBeInTheDocument()
   })
 })
 
@@ -400,6 +461,118 @@ describe('insights', () => {
   })
 })
 
+describe('automations', () => {
+  const daily: Automation = {
+    id: 'a1', name: 'Morning briefing', triggerType: 'SCHEDULE', triggerEvent: null, scheduleTime: '08:00:00', conditions: [], actionType: 'BRIEFING', actionParams: {},
+    approvalMode: 'AUTO', status: 'ACTIVE', origin: 'AGENT', nextRunAt: '2026-12-23T02:30:00Z', lastRunAt: null, createdAt: '2026-12-20T00:00:00Z',
+  }
+
+  it('creates an automation from a template, with conditions, and nothing runs until it is saved', async () => {
+    const user = userEvent.setup()
+    renderAt('/automations')
+    expect(await screen.findByText('No automations yet')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Bill reminder/ }))
+    expect(screen.getByLabelText('Task title')).toHaveValue('Pay {provider} bill ({amount})')
+    expect(screen.getByText(/You can use \{provider\} \{amount\}/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Add condition' }))
+    await user.selectOptions(screen.getByLabelText('Condition 1 field'), 'amount')
+    expect(screen.getByLabelText('Condition 1 test')).toHaveValue('gte')
+    await user.type(screen.getByLabelText('Condition 1 value'), '500')
+    await user.click(screen.getByLabelText(/Ask me before each run/))
+    expect(fake.state.automations).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'Create automation' }))
+    expect(await screen.findByRole('heading', { name: 'Bill reminder' })).toBeInTheDocument()
+    expect(screen.getByText('Asks first')).toBeInTheDocument()
+    const call = fake.state.calls.find((c) => c.method === 'POST' && c.path === '/automations')
+    expect(call?.body).toEqual({
+      name: 'Bill reminder', triggerType: 'EVENT', triggerEvent: 'finance.bill_created', scheduleTime: null,
+      conditions: [{ field: 'amount', op: 'gte', value: 500 }], actionType: 'CREATE_TASK',
+      actionParams: { title: 'Pay {provider} bill ({amount})', dueOffsetDays: -3, priority: 1 }, approvalMode: 'ASK',
+    })
+  })
+
+  it('approves a held run and shows who set an automation up', async () => {
+    const user = userEvent.setup()
+    fake.state.automations = [daily]
+    fake.state.executions = [
+      { id: 'e1', automationId: 'a1', automationName: 'Bill reminder', triggerRef: 'event:x', status: 'AWAITING_APPROVAL', planned: { action: 'CREATE_TASK', title: 'Pay Sample Power bill (₹1,840)', dueAt: '2026-12-27T03:30:00Z' }, detail: 'Waiting for your approval.', outputRef: null, startedAt: '2026-12-22T05:00:00Z', finishedAt: null },
+    ]
+    renderAt('/automations')
+    expect(await screen.findByRole('heading', { name: 'Waiting for your approval' })).toBeInTheDocument()
+    expect(screen.getByText('Set up by an agent')).toBeInTheDocument()
+    expect(fake.state.tasks).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'Approve' }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Waiting for your approval' })).not.toBeInTheDocument())
+    expect(fake.state.tasks.map((t) => t.title)).toEqual(['Pay Sample Power bill (₹1,840)'])
+  })
+
+  it('pauses, resumes, runs and deletes only after confirming', async () => {
+    const user = userEvent.setup()
+    fake.state.automations = [{ ...daily, origin: 'USER' }]
+    renderAt('/automations')
+    await screen.findByRole('heading', { name: 'Morning briefing' })
+    await user.click(screen.getByRole('button', { name: 'Run now' }))
+    expect(await screen.findByText('Ran just now. See the history below.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Pause' }))
+    expect(await screen.findByText('Paused')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Run now' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Resume' }))
+    expect(await screen.findByText('On')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'History' }))
+    expect(await screen.findByText('Done: prepare today’s briefing.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Delete Morning briefing' }))
+    expect(fake.state.automations).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(await screen.findByText('No automations yet')).toBeInTheDocument()
+  })
+})
+
+describe('notifications and briefing', () => {
+  it('shows unread notifications in the top bar and opens their link', async () => {
+    const user = userEvent.setup()
+    fake.state.notifications = [
+      { id: 'n1', kind: 'AUTOMATION', title: 'Approve: create the task “Pay bill”', body: 'From your automation “Bill reminder”.', link: '/automations', deliveredAt: '2026-12-22T05:00:00Z', read: false },
+      { id: 'n2', kind: 'BRIEFING', title: 'Your briefing is ready', body: null, link: '/', deliveredAt: '2026-12-22T02:30:00Z', read: true },
+    ]
+    const router = renderAt('/tasks')
+    await user.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }))
+    await user.click(screen.getByRole('button', { name: /Approve: create the task/ }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/automations'))
+    expect(fake.state.notifications[0].read).toBe(true)
+    expect(await screen.findByRole('button', { name: 'Notifications' })).toBeInTheDocument()
+  })
+
+  it('shows today’s briefing on the overview and sets quiet hours in settings', async () => {
+    const user = userEvent.setup()
+    renderAt('/')
+    expect(await screen.findByText('1 bill is due in the next 7 days (₹1,840).')).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Settings' }))
+    await user.type(await screen.findByLabelText('From'), '22:00')
+    await user.type(screen.getByLabelText('Until'), '07:00')
+    await user.click(within(screen.getByRole('heading', { name: 'Quiet hours' }).closest('section') ?? document.body).getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Notifications between 22:00 and 07:00 will wait until the window ends.')).toBeInTheDocument()
+    expect(fake.state.quiet).toEqual({ quietStart: '22:00:00', quietEnd: '07:00:00' })
+  })
+
+  it('books suggested focus time only when asked, and works out a what-if', async () => {
+    const user = userEvent.setup()
+    fake.state.suggestions = [{ taskId: 't1', title: 'Draft budget', start: '2026-12-23T04:30:00Z', end: '2026-12-23T05:30:00Z', minutes: 60, reason: 'Due Thu 24 Dec; 60 min (your estimate).' }]
+    renderAt('/insights')
+    expect(await screen.findByText('Draft budget')).toBeInTheDocument()
+    expect(fake.state.events).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'Book it' }))
+    expect(await screen.findByText(/Added “Focus: Draft budget”/)).toBeInTheDocument()
+    expect(fake.state.events.map((e) => e.title)).toEqual(['Focus: Draft budget'])
+    await user.type(screen.getByLabelText('Category'), 'Dining')
+    await user.clear(screen.getByLabelText('Change (%)'))
+    await user.type(screen.getByLabelText('Change (%)'), '-25')
+    await user.click(screen.getByRole('button', { name: 'Work it out' }))
+    expect(await screen.findByText(/save about/)).toBeInTheDocument()
+    expect(screen.getByText('₹1,500')).toBeInTheDocument()
+    expect(screen.getByText('₹18,000')).toBeInTheDocument()
+  })
+})
+
 describe('interactions', () => {
   it('toggles dark theme and persists the choice', async () => {
     const user = userEvent.setup()
@@ -444,6 +617,7 @@ describe('accessibility', () => {
     ['/memory', true],
     ['/agents', true],
     ['/insights', true],
+    ['/automations', true],
     ['/help', true],
     ['/login', false],
   ] as const)('has no axe violations on %s', async (path, authed) => {

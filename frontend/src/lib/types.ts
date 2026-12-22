@@ -359,3 +359,180 @@ export interface InsightsOverview {
   workload: Workload
   models: ModelStatus[]
 }
+
+/* ---------- Data pipelines (Phase 8) ---------- */
+
+export type PipelineOutcome = 'RUNNING' | 'BILL_CREATED' | 'NEEDS_REVIEW' | 'DUPLICATE' | 'SKIPPED' | 'FAILED'
+
+export interface PipelineStep {
+  seq: number
+  step: 'CLASSIFY' | 'EXTRACT' | 'VALIDATE' | 'DEDUPE' | 'PERSIST' | 'REVIEW'
+  status: 'OK' | 'SKIPPED' | 'QUARANTINED' | 'FAILED'
+  inputRef: string
+  outputRef: string | null
+  detail: string | null
+  durationMs: number
+}
+
+export interface PipelineRun {
+  id: string
+  pipeline: string
+  trigger: 'EVENT' | 'REPLAY' | 'REVIEW'
+  inputRef: string
+  outputRef: string | null
+  outcome: PipelineOutcome
+  detail: string | null
+  startedAt: string
+  durationMs: number | null
+  documentId: string | null
+  documentName: string | null
+  steps: PipelineStep[]
+}
+
+export interface PipelineOverview {
+  windowDays: number
+  runs: number
+  byOutcome: Partial<Record<PipelineOutcome, number>>
+  averageMs: number | null
+  p95Ms: number | null
+  openIssues: number
+  recent: PipelineRun[]
+}
+
+export interface ExtractionIssue {
+  id: string
+  documentId: string
+  documentName: string | null
+  reasons: { code: string; message: string }[]
+  extracted: {
+    provider: string | null
+    providerGuessed: boolean
+    amountMinor: number | null
+    currency: string | null
+    currencyAssumed: boolean
+    dueOn: string | null
+    accountRef: string | null
+    billingPeriod: string | null
+  }
+  status: 'NEEDS_REVIEW' | 'RESOLVED' | 'DISMISSED'
+  resolvedBillId: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface BillLineage {
+  bill: { id: string; provider: string; amountMinor: number; dueOn: string; billingPeriod: string | null }
+  sourceDocumentId: string | null
+  document: { id: string; filename: string; documentType: string | null } | null
+  runs: PipelineRun[]
+}
+
+// ---------- Phase 9: automations, notifications, briefings, scheduling ----------
+
+export type TriggerEvent = 'finance.bill_created' | 'task.created' | 'calendar.event_created' | 'document.uploaded' | 'pipeline.needs_review'
+export type ActionType = 'CREATE_TASK' | 'NOTIFY' | 'BRIEFING'
+export type FieldType = 'TEXT' | 'NUMBER' | 'BOOLEAN'
+
+export interface Condition {
+  field: string
+  op: 'equals' | 'contains' | 'gte' | 'lte'
+  value: string | number | boolean
+}
+
+export interface Automation {
+  id: string
+  name: string
+  triggerType: 'EVENT' | 'SCHEDULE'
+  triggerEvent: TriggerEvent | null
+  scheduleTime: string | null
+  conditions: Condition[]
+  actionType: ActionType
+  actionParams: Record<string, string | number>
+  approvalMode: 'AUTO' | 'ASK'
+  status: 'ACTIVE' | 'PAUSED'
+  origin: 'USER' | 'AGENT'
+  nextRunAt: string | null
+  lastRunAt: string | null
+  createdAt: string
+}
+
+export interface AutomationCatalog {
+  events: Record<TriggerEvent, Record<string, FieldType>>
+  schedule: Record<string, FieldType>
+  actions: ActionType[]
+}
+
+export type ExecutionStatus = 'SUCCEEDED' | 'SKIPPED' | 'FAILED' | 'AWAITING_APPROVAL' | 'REJECTED'
+
+export interface AutomationExecution {
+  id: string
+  automationId: string
+  automationName: string
+  triggerRef: string
+  status: ExecutionStatus
+  planned: Record<string, string | number> | null
+  detail: string | null
+  outputRef: string | null
+  startedAt: string
+  finishedAt: string | null
+}
+
+export interface NovaNotification {
+  id: string
+  kind: 'REMINDER' | 'BRIEFING' | 'AUTOMATION' | 'REVIEW'
+  title: string
+  body: string | null
+  link: string | null
+  deliveredAt: string
+  read: boolean
+}
+
+export interface Inbox {
+  items: NovaNotification[]
+  unread: number
+  heldForQuietHours: number
+}
+
+export interface NotificationSettings {
+  quietStart: string | null
+  quietEnd: string | null
+  timezone: string
+}
+
+export interface Briefing {
+  date: string
+  generatedAt: string
+  highlights: string[]
+  events: { id: string; title: string; startsAt: string; endsAt: string; allDay: boolean }[]
+  tasks: { id: string; title: string; priority: number; dueAt: string | null; overdue: boolean }[]
+  overdueTasks: number
+  bills: { id: string; provider: string; amountMinor: number; dueOn: string; overdue: boolean }[]
+  freeMinutesToday: number | null
+  overloadedToday: boolean
+  forecast: { month: string; spentMinor: number; forecastMinor: number; lowMinor: number; highMinor: number; method: InsightMethod } | null
+  reviewItems: number
+}
+
+export interface ScheduleSuggestion {
+  taskId: string
+  title: string
+  start: string
+  end: string
+  minutes: number
+  reason: string
+}
+
+export interface ScheduleSuggestions {
+  items: ScheduleSuggestion[]
+  preferredPartOfDay: string | null
+  note: string
+}
+
+export interface WhatIf {
+  category: string
+  months: number
+  averageMonthlyMinor: number
+  changePercent: number
+  monthlyDifferenceMinor: number
+  yearlyDifferenceMinor: number
+}

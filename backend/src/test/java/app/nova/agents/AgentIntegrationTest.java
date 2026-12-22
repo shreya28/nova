@@ -296,20 +296,40 @@ class AgentIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void notificationAgentSetsUpAutomationsOnlyAfterApproval() {
+        ApiClient c = user();
+        Run r = run(c, "Remind me 3 days before each bill is due", plan("automations.billReminders", Map.of("daysBefore", 3)));
+        JsonNode step = r.first("step");
+        assertThat(step.get("status").asString()).isEqualTo("AWAITING_APPROVAL");
+        assertThat(step.get("approval").get("summary").asString()).startsWith("Add a reminder task 3 days before every new bill is due").contains("runs by itself");
+        assertThat(c.get("/api/v1/automations").json()).isEmpty();
+
+        var ok = c.post("/api/v1/approvals/" + step.get("approval").get("id").asString() + "/approve", "");
+        assertThat(ok.status()).as(ok.body()).isEqualTo(200);
+        JsonNode a = c.get("/api/v1/automations").json().get(0);
+        assertThat(a.get("origin").asString()).isEqualTo("AGENT");
+        assertThat(a.get("triggerEvent").asString()).isEqualTo("finance.bill_created");
+        assertThat(a.get("actionParams").get("dueOffsetDays").asInt()).isEqualTo(-3);
+
+        Run listed = run(c, "What automations do I have?", plan("automations.list", Map.of()));
+        assertThat(listed.first("step").get("status").asString()).isEqualTo("DONE");
+    }
+
+    @Test
     void switchedOffAgentsAreNotOfferedAndTheirStepsAreBlocked() {
         ApiClient c = user();
         JsonNode agents = c.get("/api/v1/agents").json();
         assertThat(agents).hasSize(8);
         List<String> live = new ArrayList<>();
         agents.forEach(a -> { if (a.get("live").asBoolean()) live.add(a.get("key").asString()); });
-        assertThat(live).containsExactly("orchestrator", "schedule", "tasks", "finance", "documents", "predictive", "wellness");
+        assertThat(live).containsExactly("orchestrator", "schedule", "tasks", "finance", "documents", "predictive", "wellness", "notification");
         assertThat(agents.get(3).get("tools").get(0).get("permission").asString()).isEqualTo("READ");
 
         var off = c.patch("/api/v1/agents/schedule", "{\"enabled\":false}");
         assertThat(off.status()).isEqualTo(200);
         assertThat(off.json().get("enabled").asBoolean()).isFalse();
         assertThat(c.patch("/api/v1/agents/orchestrator", "{\"enabled\":false}").status()).isEqualTo(400);
-        assertThat(c.patch("/api/v1/agents/notification", "{\"enabled\":true}").status()).isEqualTo(400);
+        assertThat(c.patch("/api/v1/agents/notification", "{\"enabled\":false}").status()).isEqualTo(200);
         assertThat(c.patch("/api/v1/agents/nope", "{\"enabled\":true}").status()).isEqualTo(404);
 
         Run r = run(c, "What's on tomorrow?", plan("calendar.list", Map.of("from", tomorrow().toString())));

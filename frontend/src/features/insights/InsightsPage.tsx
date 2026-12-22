@@ -6,6 +6,7 @@ import { api, errorMessage } from '../../lib/api'
 import { formatINR, formatLocalDate } from '../../lib/format'
 import type { AnomalyReport, ForecastView, InsightMethod, InsightsOverview, ModelStatus, Patterns, Workload } from '../../lib/types'
 import { useApi } from '../../lib/useApi'
+import { ScheduleSuggestionsCard, WhatIfCard } from './PlanningCards'
 
 /** Every result says plainly whether a learned model or a simple rule produced it. */
 function MethodBadge({ method }: { method: InsightMethod }) {
@@ -26,7 +27,7 @@ export function InsightsPage() {
   const patterns = useApi<Patterns>('/insights/patterns')
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <PageHeader title="Insights" icon={BarChart3} description="Forecasts and patterns from your own data, each with how it was worked out." />
       {loading && !data ? (
         <div className="grid gap-5 lg:grid-cols-2">
@@ -64,6 +65,10 @@ export function InsightsPage() {
             }
           />
           <PatternsCard state={patterns} />
+          <div className="grid gap-5 lg:grid-cols-2">
+            <ScheduleSuggestionsCard />
+            <WhatIfCard />
+          </div>
           <ModelsCard models={data.models} />
         </>
       ) : null}

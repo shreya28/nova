@@ -29,10 +29,39 @@ public class InsightsController {
 
     private final InsightsService insights;
     private final WellnessService wellness;
+    private final app.nova.insights.application.SchedulingService scheduling;
 
-    public InsightsController(InsightsService insights, WellnessService wellness) {
+    public InsightsController(InsightsService insights, WellnessService wellness, app.nova.insights.application.SchedulingService scheduling) {
         this.insights = insights;
         this.wellness = wellness;
+        this.scheduling = scheduling;
+    }
+
+    public record AcceptRequest(@jakarta.validation.constraints.NotNull UUID taskId, @jakarta.validation.constraints.NotNull Instant start,
+                                @jakarta.validation.constraints.NotNull Instant end) {}
+
+    @GetMapping("/what-if")
+    public InsightViews.WhatIf whatIf(@RequestParam String category, @RequestParam int changePercent) {
+        if (category.isBlank() || category.length() > 60) throw ApiException.badRequest("Choose a category.");
+        if (changePercent < -100 || changePercent > 200 || changePercent == 0) throw ApiException.badRequest("Choose a change between -100% and +200%.");
+        try {
+            return insights.whatIf(CurrentUser.id(), category.strip(), changePercent);
+        } catch (IllegalArgumentException e) {
+            throw ApiException.badRequest(e.getMessage());
+        }
+    }
+
+    @GetMapping("/schedule-suggestions")
+    public app.nova.insights.application.SchedulingService.Suggestions scheduleSuggestions() {
+        return scheduling.suggest(CurrentUser.id());
+    }
+
+    /** Books one suggestion as a calendar block. Returns the new event's id. */
+    @PostMapping("/schedule-suggestions/accept")
+    @ResponseStatus(HttpStatus.CREATED)
+    public java.util.Map<String, Object> accept(@Valid @RequestBody AcceptRequest r) {
+        var e = scheduling.accept(CurrentUser.id(), r.taskId(), r.start(), r.end());
+        return java.util.Map.of("eventId", e.getId(), "title", e.getTitle(), "start", e.getStartsAt(), "end", e.getEndsAt());
     }
 
     public record SuggestionRequest(@NotBlank @Size(max = 200) String title, Instant dueAt) {}

@@ -6,6 +6,7 @@ import { api, errorMessage } from '../../lib/api'
 import type { User } from '../../lib/types'
 import { useTheme } from '../../theme/ThemeProvider'
 import { AiPrivacyCard } from './AiPrivacyCard'
+import { QuietHoursCard } from './QuietHoursCard'
 
 function timezones(current: string): string[] {
   try {
@@ -100,6 +101,8 @@ export function SettingsPage() {
           </Field>
         </div>
       </Card>
+
+      <QuietHoursCard />
 
       <AiPrivacyCard />
 

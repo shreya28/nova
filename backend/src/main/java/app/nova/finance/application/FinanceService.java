@@ -24,6 +24,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -239,11 +240,33 @@ public class FinanceService {
         try {
             saved = bills.saveAndFlush(b);
         } catch (DataIntegrityViolationException e) {
-            throw ApiException.conflict("This bill is already recorded.");
+            // Only the duplicate-bill unique index means "already recorded"; anything else (e.g. the source document
+            // was deleted meanwhile) is a real error.
+            if (String.valueOf(e.getMostSpecificCause().getMessage()).contains("bill_dedupe_idx")) throw ApiException.conflict("This bill is already recorded.");
+            throw e;
         }
         events.publish(userId, "bill", saved.getId(), "finance.bill_created",
                 Map.of("dueOn", dueOn.toString(), "fromDocument", sourceDocumentId != null));
         return saved;
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Bill> bill(UUID userId, UUID id) {
+        return bills.findByIdAndUserId(id, userId);
+    }
+
+    /** The bill that was recorded from this document, if any. */
+    @Transactional(readOnly = true)
+    public Optional<Bill> billFromDocument(UUID userId, UUID documentId) {
+        return bills.findFirstByUserIdAndSourceDocumentIdOrderByCreatedAt(userId, documentId);
+    }
+
+    /** An already-recorded bill with the same provider, account and billing period (the same rule addBill enforces). */
+    @Transactional(readOnly = true)
+    public Optional<Bill> findDuplicateBill(UUID userId, String provider, String accountRef, String billingPeriod) {
+        if (provider == null || accountRef == null || accountRef.isBlank() || billingPeriod == null || billingPeriod.isBlank()) return Optional.empty();
+        String refHash = sha256(userId + "|" + accountRef.replaceAll("\\s", "").toUpperCase());
+        return bills.findByUserIdAndProviderAndAccountRefHashAndBillingPeriod(userId, provider.trim(), refHash, billingPeriod.trim());
     }
 
     /** Records that the user paid the bill themselves (NOVA does not pay bills). */

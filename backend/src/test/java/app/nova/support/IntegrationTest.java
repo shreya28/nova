@@ -11,7 +11,8 @@ import org.springframework.test.context.ActiveProfiles;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "nova.security.refresh-cookie-secure=false",
         "nova.security.jwt-secret=integration-test-secret-0123456789abcdefghijklmnop",
-        "nova.storage.documents-dir=${java.io.tmpdir}/nova-test-documents"
+        "nova.storage.documents-dir=${java.io.tmpdir}/nova-test-documents",
+        "nova.automations.scheduler-enabled=false"
 })
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")

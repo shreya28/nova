@@ -97,6 +97,19 @@ public class DocumentService {
     }
 
     @Transactional(readOnly = true)
+    public java.util.Optional<Document> find(UUID userId, UUID id) {
+        return documents.findByIdAndUserId(id, userId);
+    }
+
+    /** Filenames of the user's documents among {@code ids}; ids that aren't theirs or no longer exist are left out. */
+    @Transactional(readOnly = true)
+    public Map<UUID, String> filenames(UUID userId, java.util.Collection<UUID> ids) {
+        if (ids.isEmpty()) return Map.of();
+        return documents.findAllById(ids).stream().filter(d -> d.getUserId().equals(userId))
+                .collect(Collectors.toMap(Document::getId, Document::getFilename));
+    }
+
+    @Transactional(readOnly = true)
     public Page<Document> list(UUID userId, String type, Pageable pageable) {
         return type == null ? documents.findByUserIdOrderByCreatedAtDesc(userId, pageable)
                 : documents.findByUserIdAndDocumentTypeOrderByCreatedAtDesc(userId, type, pageable);
@@ -127,7 +140,10 @@ public class DocumentService {
         if (filename != null) d.rename(sanitize(filename), clock.instant());
         if (type != null) {
             if (!TYPES.contains(type)) throw ApiException.badRequest("Unknown document type.");
+            boolean changed = !type.equals(d.getDocumentType());
             d.setDocumentType(type, clock.instant());
+            // Lets the bill pipeline pick up a document the user has just marked as a bill.
+            if (changed) events.publish(userId, "document", id, "document.reclassified", Map.of("documentType", type, "status", d.getStatus().name()));
         }
         return d;
     }

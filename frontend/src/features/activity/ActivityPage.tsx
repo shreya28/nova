@@ -24,6 +24,8 @@ const LABELS: Record<string, string> = {
   'finance.budget_set': 'Set a budget',
   'document.uploaded': 'Uploaded a document',
   'document.deleted': 'Deleted a document',
+  'document.reclassified': 'Changed a document’s type',
+  'pipeline.needs_review': 'A bill from a document needs your review',
   'agent.run.completed': 'Ran your agents',
   'agent.run.failed': 'An agent run failed',
   'approval.approved': 'Approved a change an agent proposed',

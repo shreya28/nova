@@ -2,7 +2,7 @@
  * In-memory stand-in for the NOVA API used by UI tests. Sample data only (fictional names and amounts).
  * It mirrors the real endpoints' shapes closely enough to exercise the pages; the backend has its own integration tests.
  */
-import type { ActivityItem, AgentView, ApprovalView, RunView, StepView, ChatMessageView, ConversationThread, MemoryItem, Bill, CalendarEvent, NovaDocument, Subscription, Task, Transaction, User, InsightsOverview } from '../lib/types'
+import type { ActivityItem, AgentView, ApprovalView, RunView, StepView, ChatMessageView, ConversationThread, MemoryItem, Bill, CalendarEvent, NovaDocument, Subscription, Task, Transaction, User, InsightsOverview, ExtractionIssue, PipelineRun, Automation, AutomationExecution, NovaNotification, Briefing, ScheduleSuggestion } from '../lib/types'
 
 export const sampleUser: User = {
   id: '01000000-0000-7000-8000-000000000001',
@@ -32,6 +32,33 @@ interface State {
   runs: RunView[]
   calls: { method: string; path: string; body?: unknown }[]
   insights: InsightsOverview
+  issues: ExtractionIssue[]
+  pipelineRuns: PipelineRun[]
+  automations: Automation[]
+  executions: AutomationExecution[]
+  notifications: NovaNotification[]
+  quiet: { quietStart: string | null; quietEnd: string | null }
+  briefing: Briefing
+  suggestions: ScheduleSuggestion[]
+}
+
+export function sampleBriefing(): Briefing {
+  return {
+    date: '2026-12-22', generatedAt: '2026-12-22T02:30:00Z', highlights: ['2 tasks due today.', '1 bill is due in the next 7 days (₹1,840).'], events: [], tasks: [], overdueTasks: 0,
+    bills: [], freeMinutesToday: 240, overloadedToday: false, forecast: null, reviewItems: 0,
+  }
+}
+
+const catalog = {
+  events: {
+    'finance.bill_created': { provider: 'TEXT', amount: 'NUMBER', dueOn: 'TEXT', fromDocument: 'BOOLEAN' },
+    'task.created': { title: 'TEXT', priority: 'NUMBER', dueOn: 'TEXT' },
+    'calendar.event_created': { title: 'TEXT', location: 'TEXT', startsOn: 'TEXT', startsAt: 'TEXT' },
+    'document.uploaded': { filename: 'TEXT', documentType: 'TEXT' },
+    'pipeline.needs_review': { filename: 'TEXT' },
+  },
+  schedule: { date: 'TEXT', weekday: 'TEXT' },
+  actions: ['CREATE_TASK', 'NOTIFY', 'BRIEFING'],
 }
 
 let seq = 100
@@ -96,7 +123,7 @@ export function sampleInsights(): InsightsOverview {
 }
 
 export function createFakeApi(initial: Partial<State> = {}) {
-  const state: State = { signedIn: false, tasks: [], events: [], transactions: [], bills: [], subscriptions: [], documents: [], activity: [], memories: [], conversations: [], localOnly: false, assistantError: null, agents: sampleAgents(), approvals: [], runs: [], calls: [], insights: sampleInsights(), ...initial }
+  const state: State = { signedIn: false, tasks: [], events: [], transactions: [], bills: [], subscriptions: [], documents: [], activity: [], memories: [], conversations: [], localOnly: false, assistantError: null, agents: sampleAgents(), approvals: [], runs: [], calls: [], insights: sampleInsights(), issues: [], pipelineRuns: [], automations: [], executions: [], notifications: [], quiet: { quietStart: null, quietEnd: null }, briefing: sampleBriefing(), suggestions: [], ...initial }
 
   const json = (status: number, body: unknown) =>
     new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': status >= 400 ? 'application/problem+json' : 'application/json' } })
@@ -372,6 +399,138 @@ export function createFakeApi(initial: Partial<State> = {}) {
       return json(200, { priority: 2, priorityMethod: 'ML', priorityConfidence: 0.8, priorityWhy: 'Learned from 42 of your tasks.', minutes: 45, minutesMethod: 'RULES', minutesWhy: 'The middle of your last 5 estimates.' })
     }
 
+    // ---- pipelines ----
+    if (path === '/pipelines/issues' && method === 'GET') return json(200, state.issues.filter((i) => i.status === 'NEEDS_REVIEW'))
+    m = path.match(/^\/pipelines\/issues\/([^/]+)\/(resolve|dismiss)$/)
+    if (m && method === 'POST') {
+      const issue = state.issues.find((i) => i.id === m![1])
+      if (!issue || issue.status !== 'NEEDS_REVIEW') return problem(409, 'This review item is already closed.')
+      if (m[2] === 'dismiss') {
+        issue.status = 'DISMISSED'
+        return json(204, null)
+      }
+      const b = body as unknown as { provider: string; amountMinor: number; dueOn: string; billingPeriod?: string }
+      const bill: Bill = { id: id(), provider: b.provider, amountMinor: b.amountMinor, currency: 'INR', dueOn: b.dueOn, billingPeriod: b.billingPeriod ?? null, status: 'DUE', paidOn: null, sourceDocumentId: issue.documentId, overdue: false }
+      state.bills.push(bill)
+      issue.status = 'RESOLVED'
+      return json(201, { bill: { id: bill.id, provider: bill.provider, amountMinor: bill.amountMinor, dueOn: bill.dueOn, billingPeriod: bill.billingPeriod }, sourceDocumentId: issue.documentId, document: null, runs: [] })
+    }
+    if (path === '/pipelines/overview') {
+      const byOutcome: Record<string, number> = {}
+      state.pipelineRuns.forEach((r) => (byOutcome[r.outcome] = (byOutcome[r.outcome] ?? 0) + 1))
+      return json(200, { windowDays: 30, runs: state.pipelineRuns.length, byOutcome, averageMs: state.pipelineRuns.length ? 42 : null, p95Ms: state.pipelineRuns.length ? 80 : null, openIssues: state.issues.filter((i) => i.status === 'NEEDS_REVIEW').length, recent: state.pipelineRuns })
+    }
+    m = path.match(/^\/pipelines\/documents\/([^/]+)\/replay$/)
+    if (m && method === 'POST') {
+      const prev = state.pipelineRuns.find((r) => r.documentId === m![1])
+      if (!prev) return problem(404, 'Document not found.')
+      const run: PipelineRun = { ...prev, id: id(), trigger: 'REPLAY', outcome: 'DUPLICATE', detail: 'A bill from this document is already recorded.' }
+      state.pipelineRuns.unshift(run)
+      return json(200, run)
+    }
+    m = path.match(/^\/pipelines\/lineage\/bills\/([^/]+)$/)
+    if (m) {
+      const bill = state.bills.find((b) => b.id === m![1])
+      if (!bill) return problem(404, 'Bill not found.')
+      const doc = state.documents.find((d) => d.id === bill.sourceDocumentId)
+      return json(200, {
+        bill: { id: bill.id, provider: bill.provider, amountMinor: bill.amountMinor, dueOn: bill.dueOn, billingPeriod: bill.billingPeriod },
+        sourceDocumentId: bill.sourceDocumentId,
+        document: doc ? { id: doc.id, filename: doc.filename, documentType: doc.documentType } : null,
+        runs: state.pipelineRuns.filter((r) => r.outputRef === `bill:${bill.id}`),
+      })
+    }
+    // ---- automations ----
+    if (path === '/automations/catalog') return json(200, catalog)
+    if (path === '/automations' && method === 'GET') return json(200, state.automations)
+    if (path === '/automations' && method === 'POST') {
+      const b = body as unknown as Omit<Automation, 'id' | 'status' | 'origin' | 'nextRunAt' | 'lastRunAt' | 'createdAt'>
+      if (!b.name?.trim()) return problem(400, 'Give the automation a name.', [{ field: 'name', message: 'Give the automation a name.' }])
+      const a: Automation = { ...b, id: id(), status: 'ACTIVE', origin: 'USER', nextRunAt: b.triggerType === 'SCHEDULE' ? '2026-12-23T02:30:00Z' : null, lastRunAt: null, createdAt: '2026-12-22T00:00:00Z' }
+      state.automations.push(a)
+      return json(201, a)
+    }
+    if (path === '/automations/executions' && method === 'GET') {
+      const status = url.searchParams.get('status')
+      return json(200, state.executions.filter((e) => !status || e.status === status))
+    }
+    m = path.match(/^\/automations\/executions\/([^/]+)\/(approve|reject)$/)
+    if (m && method === 'POST') {
+      const e = state.executions.find((x) => x.id === m![1])
+      if (!e) return problem(404, 'Run not found.')
+      if (e.status !== 'AWAITING_APPROVAL') return problem(409, 'This run has already been decided.')
+      e.status = m[2] === 'approve' ? 'SUCCEEDED' : 'REJECTED'
+      if (m[2] === 'approve' && e.planned?.action === 'CREATE_TASK') state.tasks.push(makeTask({ title: String(e.planned.title) }))
+      return json(200, e)
+    }
+    m = path.match(/^\/automations\/([^/]+)(?:\/(pause|resume|run|executions))?$/)
+    if (m) {
+      const a = state.automations.find((x) => x.id === m![1])
+      if (!a) return problem(404, 'Automation not found.')
+      if (!m[2] && method === 'DELETE') {
+        state.automations = state.automations.filter((x) => x !== a)
+        return json(204, null)
+      }
+      if (!m[2] && method === 'PATCH') {
+        Object.assign(a, body)
+        return json(200, a)
+      }
+      if (m[2] === 'pause' || m[2] === 'resume') {
+        a.status = m[2] === 'pause' ? 'PAUSED' : 'ACTIVE'
+        a.nextRunAt = a.status === 'PAUSED' ? null : a.triggerType === 'SCHEDULE' ? '2026-12-23T02:30:00Z' : null
+        return json(200, a)
+      }
+      if (m[2] === 'run') {
+        const e: AutomationExecution = { id: id(), automationId: a.id, automationName: a.name, triggerRef: 'manual:x', status: 'SUCCEEDED', planned: { action: a.actionType }, detail: 'Done: prepare today’s briefing.', outputRef: null, startedAt: '2026-12-22T06:00:00Z', finishedAt: '2026-12-22T06:00:00Z' }
+        state.executions.unshift(e)
+        a.lastRunAt = e.startedAt
+        return json(200, e)
+      }
+      if (m[2] === 'executions') return json(200, state.executions.filter((e) => e.automationId === a.id))
+      return json(200, a)
+    }
+
+    // ---- notifications and briefings ----
+    if (path === '/notifications' && method === 'GET') return json(200, { items: state.notifications, unread: state.notifications.filter((n) => !n.read).length, heldForQuietHours: 0 })
+    if (path === '/notifications/read-all') {
+      const marked = state.notifications.filter((n) => !n.read).length
+      state.notifications.forEach((n) => (n.read = true))
+      return json(200, { marked })
+    }
+    m = path.match(/^\/notifications\/([^/]+)\/read$/)
+    if (m && method === 'POST') {
+      const n = state.notifications.find((x) => x.id === m![1])
+      if (!n) return problem(404, 'Notification not found.')
+      n.read = true
+      return json(204, null)
+    }
+    if (path === '/notifications/settings' && method === 'GET') return json(200, { ...state.quiet, timezone: sampleUser.timezone })
+    if (path === '/notifications/settings' && method === 'PUT') {
+      const b = body as unknown as { quietStart: string | null; quietEnd: string | null }
+      if (!b.quietStart !== !b.quietEnd) return problem(400, 'Set both a start and an end, or neither.')
+      state.quiet = { quietStart: b.quietStart ? `${b.quietStart}:00` : null, quietEnd: b.quietEnd ? `${b.quietEnd}:00` : null }
+      return json(200, { ...state.quiet, timezone: sampleUser.timezone })
+    }
+    if (path === '/briefings/today') return json(200, state.briefing)
+    if (path === '/insights/schedule-suggestions' && method === 'GET') {
+      return json(200, { items: state.suggestions, preferredPartOfDay: null, note: state.suggestions.length ? 'Free time between 9 am and 7 pm, today and the next two days. Nothing is booked until you accept.' : 'No open tasks to schedule.' })
+    }
+    if (path === '/insights/schedule-suggestions/accept' && method === 'POST') {
+      const b = body as unknown as { taskId: string; start: string; end: string }
+      const s = state.suggestions.find((x) => x.taskId === b.taskId)
+      if (!s) return problem(404, 'Task not found.')
+      state.suggestions = state.suggestions.filter((x) => x !== s)
+      const ev: CalendarEvent = { id: id(), title: `Focus: ${s.title}`, description: null, location: null, startsAt: b.start, endsAt: b.end, allDay: false, source: 'NOVA', version: 0 }
+      state.events.push(ev)
+      return json(201, { eventId: ev.id, title: ev.title, start: ev.startsAt, end: ev.endsAt })
+    }
+    if (path === '/insights/what-if') {
+      const category = url.searchParams.get('category') ?? ''
+      const change = Number(url.searchParams.get('changePercent'))
+      if (category.toLowerCase() !== 'dining') return problem(400, `No spending in “${category}” in the last 3 complete months. Categories: Dining.`)
+      const avg = 600000
+      return json(200, { category: 'Dining', months: 3, averageMonthlyMinor: avg, changePercent: change, monthlyDifferenceMinor: Math.round((avg * change) / 100), yearlyDifferenceMinor: Math.round((avg * change) / 100) * 12 })
+    }
     return problem(404, `No fake for ${method} ${path}`)
   }
 

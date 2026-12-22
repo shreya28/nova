@@ -7,6 +7,7 @@ import { api, errorMessage } from '../../lib/api'
 import { formatBytes, formatDate } from '../../lib/format'
 import type { NovaDocument, Page } from '../../lib/types'
 import { useApi } from '../../lib/useApi'
+import { PipelinePanel } from './PipelinePanel'
 
 const TYPES = ['BILL', 'INVOICE', 'RECEIPT', 'BANK_STATEMENT', 'CONTRACT', 'MEDICAL', 'OTHER'] as const
 const typeLabel = (t: string | null) => (t ? t.charAt(0) + t.slice(1).toLowerCase().replace('_', ' ') : 'Unclassified')
@@ -49,6 +50,7 @@ export function DocumentsPage() {
   const [messages, setMessages] = useState<{ tone: 'success' | 'warning' | 'danger'; text: string }[]>([])
   const [dragging, setDragging] = useState(false)
   const [preview, setPreview] = useState<{ doc: NovaDocument; text: string } | null>(null)
+  const [uploads, setUploads] = useState(0)
   const fileRef = useRef<HTMLInputElement>(null)
 
   async function upload(files: FileList | File[]) {
@@ -70,6 +72,7 @@ export function DocumentsPage() {
     }
     setMessages(out)
     setUploading([])
+    setUploads((n) => n + 1)
     if (fileRef.current) fileRef.current.value = ''
     list.reload()
   }
@@ -96,6 +99,7 @@ export function DocumentsPage() {
     try {
       const u = await api.patch<NovaDocument>(`/documents/${d.id}`, { documentType })
       list.setData((p) => p && { ...p, items: p.items.map((x) => (x.id === u.id ? u : x)) })
+      setUploads((n) => n + 1)
     } catch (e) {
       setMessages([{ tone: 'danger', text: errorMessage(e) }])
     }
@@ -243,6 +247,8 @@ export function DocumentsPage() {
           </Card>
         )}
       </div>
+
+      <PipelinePanel refreshKey={uploads} />
 
       {preview && (
         <Card className="mt-5">
