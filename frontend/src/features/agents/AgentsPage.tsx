@@ -1,6 +1,10 @@
-import { AlertTriangle, Ban, Bot, Check, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, Clock, Eye, Loader2, Lock, Pencil, Play, ShieldCheck, Square, X, XCircle } from 'lucide-react'
+import clsx from 'clsx'
+import { AlertTriangle, Ban, Bell, Bot, CalendarHeart, Check, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, Clock, Eye, FileHeart, HeartPulse, ListChecks, Loader2, Lock, Pencil, PiggyBank, Play, ShieldCheck, Sparkles, Square, TrendingUp, X, XCircle, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, InlineAlert, LoadingCard, PageHeader, Textarea } from '../../components/ui/primitives'
+import { Badge, Button, Card, EmptyState, ErrorState, IconTile, InlineAlert, LoadingCard, PageHeader, Textarea } from '../../components/ui/primitives'
+import type { Tint } from '../../components/ui/tints'
+import { Nova } from '../../components/nova/Nova'
+import { useNova } from '../../components/nova/nova-context'
 import { api, errorMessage, postStream } from '../../lib/api'
 import { formatDate, formatTime } from '../../lib/format'
 import type { AgentView, ApprovalView, RunView, StepView } from '../../lib/types'
@@ -57,6 +61,16 @@ export function AgentsPage() {
   useEffect(() => () => abortRef.current?.abort(), [])
 
   const running = live?.status === 'planning' || live?.status === 'working'
+  const { busy, flash } = useNova()
+  // Nova (and an agent card) show as working only while a run is really executing.
+  useEffect(() => (running ? busy('working', live?.status === 'planning' ? 'Planning your request…' : 'Working on your request…') : undefined), [running, live?.status, busy])
+  const finished = live?.status === 'done' || live?.status === 'failed' ? live.status : null
+  useEffect(() => {
+    if (finished === 'done') flash('proud', 'All done! Here’s what I found.', 4500)
+    if (finished === 'failed') flash('error', 'That run didn’t finish. Details are below.')
+  }, [finished, flash])
+  // The agent doing the current step: the first planned step while the run is working.
+  const activeAgent = live?.status === 'working' ? live.steps.find((s) => s.status === 'PLANNED')?.agent : live?.status === 'planning' ? 'orchestrator' : undefined
 
   async function start(text: string) {
     const g = text.trim()
@@ -134,12 +148,15 @@ export function AgentsPage() {
 
   return (
     <div className="mx-auto max-w-[980px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-      <PageHeader title="AI Agents" icon={Bot}
-        description="Agents plan with your data on this device. They can look things up straight away, but nothing changes until you approve it." />
+      <PageHeader title="AI Agents" icon={Bot} tint="lavender"
+        description="Meet the little team working behind the scenes. They can look things up straight away, but nothing changes until you approve it." />
 
-      <Card className="mt-6 p-4">
-        <form onSubmit={onSubmit}>
-          <label htmlFor="agent-goal" className="text-sm font-medium text-fg">What should the agents do?</label>
+      <Card className="mt-6 overflow-hidden">
+        <form onSubmit={onSubmit} className="bg-lavender/45 p-4 sm:p-5 dark:bg-lavender/25">
+          <div className="flex items-center gap-3">
+            <Nova mood={running ? 'working' : 'happy'} size={52} decorative />
+            <label htmlFor="agent-goal" className="font-display text-lg font-extrabold text-fg">What should the team do for you?</label>
+          </div>
           <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-start">
             <Textarea id="agent-goal" ref={inputRef} rows={2} maxLength={1000} value={goal} disabled={running}
               onChange={(e) => setGoal(e.target.value)} onKeyDown={onKey}
@@ -149,15 +166,15 @@ export function AgentsPage() {
               : <Button type="submit" variant="primary" icon={Play} disabled={!goal.trim()}>Run</Button>}
           </div>
           <p className="mt-2 flex items-center gap-1.5 text-xs text-fg-muted">
-            <Lock className="size-3.5" aria-hidden /> Runs only on the on-device model. Enter to run · Shift+Enter for a new line.
+            <Lock className="size-3.5" aria-hidden /> Runs only on this device. Enter to run · Shift+Enter for a new line.
           </p>
         </form>
-        {formError && <div className="mt-3"><InlineAlert>{formError}</InlineAlert></div>}
+        {formError && <div className="mx-4 mt-3"><InlineAlert>{formError}</InlineAlert></div>}
         {!live && (
-          <div className="mt-4 flex flex-wrap gap-2" aria-label="Examples">
+          <div className="flex flex-wrap gap-2 p-4" aria-label="Examples">
             {EXAMPLES.map((ex) => (
               <button key={ex} type="button" onClick={() => void start(ex)}
-                className="rounded-full border border-border bg-surface px-3 py-1.5 text-left text-xs text-fg-subtle hover:border-accent hover:text-fg focus-visible:outline-2 focus-visible:outline-accent">
+                className="rounded-full border border-border bg-surface px-3 py-1.5 text-left text-xs font-medium text-fg-muted hover:border-accent/40 hover:bg-lavender/40 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent">
                 {ex}
               </button>
             ))}
@@ -169,7 +186,7 @@ export function AgentsPage() {
 
       <section className="mt-6" aria-labelledby="approvals-heading">
         <div className="flex items-center gap-2">
-          <h2 id="approvals-heading" className="text-base font-semibold text-fg">Waiting for your approval</h2>
+          <h2 id="approvals-heading" className="text-lg font-extrabold text-fg">Waiting for your OK</h2>
           {pendingCount > 0 && <Badge tone="warning">{pendingCount}</Badge>}
         </div>
         <div className="mt-3 space-y-2">
@@ -181,22 +198,22 @@ export function AgentsPage() {
       </section>
 
       <section className="mt-8" aria-labelledby="runs-heading">
-        <h2 id="runs-heading" className="text-base font-semibold text-fg">Recent runs</h2>
+        <h2 id="runs-heading" className="text-lg font-extrabold text-fg">What the team did recently</h2>
         <div className="mt-3">
           {runs.loading && !runs.data ? <LoadingCard rows={2} />
             : runs.error ? <ErrorState description={errorMessage(runs.error)} onRetry={runs.reload} />
-            : !runs.data?.length ? <EmptyState icon={Bot} title="No runs yet" description="Ask the agents something above. Every run is saved here with each step it took." />
+            : !runs.data?.length ? <EmptyState icon={Bot} tint="lavender" title="No jobs yet" description="Ask the team something above. Every job is saved here with each step it took." />
             : <Card className="divide-y divide-border">{runs.data.map((r) => <RunRow key={r.id} run={r} tz={tz} onDecided={applyDecision} />)}</Card>}
         </div>
       </section>
 
       <section className="mt-8" aria-labelledby="agents-heading">
-        <h2 id="agents-heading" className="text-base font-semibold text-fg">Your agents</h2>
+        <h2 id="agents-heading" className="text-lg font-extrabold text-fg">Meet your team</h2>
         <p className="mt-1 text-sm text-fg-muted">Switch an agent off to stop it being used. Whatever you choose, changes always need your approval, and no agent can move money or share your data.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {agents.loading && !agents.data ? <LoadingCard rows={3} />
             : agents.error ? <ErrorState description={errorMessage(agents.error)} onRetry={agents.reload} />
-            : agents.data!.map((a) => <AgentCard key={a.key} agent={a} onToggle={() => void toggleAgent(a)} />)}
+            : agents.data!.map((a) => <AgentCard key={a.key} agent={a} working={activeAgent === a.key} onToggle={() => void toggleAgent(a)} />)}
         </div>
       </section>
     </div>
@@ -208,14 +225,14 @@ function LiveRun({ live, tz, onDecided, onDismiss }: { live: Live; tz?: string; 
     <Card className="mt-4 p-4" aria-live="polite" aria-busy={live.status === 'planning' || live.status === 'working'}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium uppercase tracking-wide text-fg-muted">Request</p>
+          <p className="text-xs font-bold text-fg-subtle">You asked</p>
           <p className="mt-0.5 text-sm text-fg">{live.goal}</p>
         </div>
         {onDismiss && <Button size="sm" variant="ghost" icon={X} onClick={onDismiss}>Close</Button>}
       </div>
       {live.status === 'planning' && (
         <p className="mt-4 flex items-center gap-2 text-sm text-fg-subtle">
-          <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> The Orchestrator is planning on this device… this can take 10–30 seconds.
+          <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> The team lead is planning on this device… this can take 10–30 seconds.
         </p>
       )}
       {live.steps.length > 0 && <StepList steps={live.steps} tz={tz} onDecided={onDecided} />}
@@ -236,11 +253,10 @@ function StepList({ steps, tz, onDecided }: { steps: StepView[]; tz?: string; on
   return (
     <ol className="mt-4 space-y-3" aria-label="Steps">
       {steps.map((s) => (
-        <li key={s.ordinal} className="rounded-lg border border-border p-3">
+        <li key={s.ordinal} className="rounded-2xl border border-border p-3">
           <div className="flex flex-wrap items-center gap-2">
             <StepIcon status={s.status} />
-            <span className="text-sm font-medium text-fg">{s.agentName}</span>
-            <code className="rounded bg-surface-2 px-1.5 py-0.5 text-xs text-fg-subtle">{s.tool}</code>
+            <span className="text-sm font-bold text-fg" title={`Tool used: ${s.tool}`}>{s.agentName}</span>
             <PermissionBadge permission={s.permission} />
             <span className="ml-auto text-xs text-fg-muted">{STEP_LABEL[s.status]}</span>
           </div>
@@ -293,7 +309,7 @@ function ApprovalCard({ approval, tz, onDecided, compact }: { approval: Approval
 
   const isPending = current.status === 'PENDING'
   return (
-    <div className={`rounded-lg border ${isPending ? 'border-warning/50 bg-warning-soft' : 'border-border'} ${compact ? 'p-3' : 'p-4'}`}>
+    <div className={`rounded-2xl border ${isPending ? 'border-butter-ink/20 bg-butter/60' : 'border-border'} ${compact ? 'p-3' : 'p-4'}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-medium text-fg">{current.summary}</p>
@@ -372,25 +388,69 @@ function RunRow({ run, tz, onDecided }: { run: RunView; tz?: string; onDecided: 
   )
 }
 
-function AgentCard({ agent, onToggle }: { agent: AgentView; onToggle: () => void }) {
+/** A friendly face for each agent. Unknown agents fall back to the robot. */
+const PROFILE: Record<string, { icon: LucideIcon; tint: Tint; role: string }> = {
+  orchestrator: { icon: Sparkles, tint: 'pink', role: 'Team lead' },
+  schedule: { icon: CalendarHeart, tint: 'sky', role: 'Calendar helper' },
+  tasks: { icon: ListChecks, tint: 'lavender', role: 'Task helper' },
+  finance: { icon: PiggyBank, tint: 'mint', role: 'Money helper' },
+  documents: { icon: FileHeart, tint: 'peach', role: 'Document helper' },
+  predictive: { icon: TrendingUp, tint: 'butter', role: 'Pattern spotter' },
+  wellness: { icon: HeartPulse, tint: 'pink', role: 'Balance buddy' },
+  notification: { icon: Bell, tint: 'sky', role: 'Reminder helper' },
+}
+
+function AgentCard({ agent, working, onToggle }: { agent: AgentView; working: boolean; onToggle: () => void }) {
   const id = `agent-${agent.key}`
+  const profile = PROFILE[agent.key] ?? { icon: Bot, tint: 'lavender' as Tint, role: 'Helper' }
+  const reads = agent.tools.filter((t) => t.permission === 'READ')
+  const writes = agent.tools.filter((t) => t.permission === 'WRITE')
+  const status = !agent.live ? { label: 'Coming soon', tone: 'neutral' as const } : working ? { label: 'Working right now', tone: 'accent' as const } : agent.enabled ? { label: 'Ready', tone: 'success' as const } : { label: 'Resting', tone: 'neutral' as const }
   return (
-    <Card className="p-4">
-      <CardHeader title={agent.name} description={agent.description}
-        action={agent.live ? <Badge tone="success">Live</Badge> : <Badge>In development · Phase {agent.plannedPhase}</Badge>} />
+    <Card className={clsx('p-4', working && 'ring-2 ring-accent/40')}>
+      <div className="flex items-start gap-3">
+        <span className={clsx('relative', !agent.enabled && agent.live && 'opacity-60')}>
+          <IconTile icon={profile.icon} tint={profile.tint} size="lg" />
+          {working && <span className="absolute -top-1 -right-1 size-3 animate-pulse-soft rounded-full bg-accent ring-2 ring-surface" aria-hidden />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-display text-base font-extrabold text-fg">{agent.name}</h3>
+            <Badge tone={status.tone}>{status.label}</Badge>
+          </div>
+          <p className="text-xs font-semibold text-fg-subtle">{profile.role}</p>
+          <p className="mt-1.5 text-sm text-fg-muted">{agent.description}</p>
+        </div>
+      </div>
       {agent.tools.length > 0 && (
-        <ul className="mt-3 flex flex-wrap gap-1.5" aria-label={`${agent.name} tools`}>
-          {agent.tools.map((t) => (
-            <li key={t.name}><Badge tone={t.permission === 'WRITE' ? 'warning' : 'neutral'}>{t.description}{t.permission === 'WRITE' ? ' (needs approval)' : ''}</Badge></li>
-          ))}
-        </ul>
+        <div className="mt-3 space-y-2" aria-label={`${agent.name} tools`}>
+          {reads.length > 0 && (
+            <div>
+              <p className="flex items-center gap-1 text-xs font-bold text-fg-subtle"><Eye className="size-3.5" aria-hidden />Can look up</p>
+              <ul className="mt-1 flex flex-wrap gap-1.5">
+                {reads.map((t) => <li key={t.name}><Badge>{t.description}</Badge></li>)}
+              </ul>
+            </div>
+          )}
+          {writes.length > 0 && (
+            <div>
+              <p className="flex items-center gap-1 text-xs font-bold text-fg-subtle"><Pencil className="size-3.5" aria-hidden />Can suggest changes, always asks you first</p>
+              <ul className="mt-1 flex flex-wrap gap-1.5">
+                {writes.map((t) => <li key={t.name}><Badge tone="warning">{t.description}</Badge></li>)}
+              </ul>
+            </div>
+          )}
+        </div>
       )}
       {agent.live && (
-        <div className="mt-3 flex items-center gap-2">
-          <input id={id} type="checkbox" checked={agent.enabled} disabled={!agent.canSwitchOff} onChange={onToggle}
-            className="size-4 accent-[var(--color-accent)]" />
-          <label htmlFor={id} className="text-sm text-fg">{agent.canSwitchOff ? `Use the ${agent.name} agent` : 'Always on (coordinates the others)'}</label>
-        </div>
+        <label htmlFor={id} className="mt-4 flex cursor-pointer items-center gap-3 rounded-2xl bg-surface-2 px-3 py-2.5">
+          <span className="relative inline-flex">
+            <input id={id} type="checkbox" checked={agent.enabled} disabled={!agent.canSwitchOff} onChange={onToggle} className="peer sr-only" />
+            <span aria-hidden className="h-6 w-10 rounded-full bg-border-strong transition-colors peer-checked:bg-accent peer-disabled:opacity-60 peer-focus-visible:ring-4 peer-focus-visible:ring-accent/25" />
+            <span aria-hidden className="absolute top-1 left-1 size-4 rounded-full bg-white shadow transition-transform peer-checked:translate-x-4" />
+          </span>
+          <span className="text-sm font-medium text-fg">{agent.canSwitchOff ? `Use the ${agent.name} agent` : 'Always on (coordinates the others)'}</span>
+        </label>
       )}
     </Card>
   )

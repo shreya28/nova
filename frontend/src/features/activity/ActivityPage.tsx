@@ -86,9 +86,10 @@ export function ActivityPage() {
   return (
     <div className="mx-auto max-w-[820px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <PageHeader
-        title="Activity History"
+        title="Activity Centre"
         icon={Activity}
-        description="A record of what changed in your workspace. Entries can take a moment to appear."
+        tint="peach"
+        description="What changed in your space, and when. New entries can take a moment to appear."
         actions={
           <Select aria-label="Filter activity" value={filter} onChange={(e) => setFilter(e.target.value)} className="w-40">
             {FILTERS.map(([v, l]) => (
@@ -109,7 +110,7 @@ export function ActivityPage() {
           </Card>
         ) : groups.length === 0 ? (
           <Card>
-            <EmptyState icon={Activity} title="No activity yet" description="Changes you make to tasks, events, finances and documents will show up here." />
+            <EmptyState icon={Activity} tint="peach" title="No activity yet" description="Changes you make to tasks, events, finances and documents will show up here." />
           </Card>
         ) : (
           <div className="space-y-6">

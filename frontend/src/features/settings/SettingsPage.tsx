@@ -59,7 +59,7 @@ export function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-[720px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-      <PageHeader title="Settings" icon={Settings} description="Profile, appearance and account." />
+      <PageHeader title="Settings" icon={Settings} tint="lavender" description="Your profile, theme, privacy and reminders." />
 
       <Card className="mt-6">
         <CardHeader title="Profile" />

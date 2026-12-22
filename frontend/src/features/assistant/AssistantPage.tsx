@@ -1,4 +1,7 @@
-import { ArrowUp, FileText, Lock, MessageSquarePlus, ShieldCheck, Sparkles, Square, Trash2, Cloud, Cpu } from 'lucide-react'
+import { ArrowUp, FileText, Lock, MessageCircleHeart, MessageSquarePlus, ShieldCheck, Square, Trash2, Cloud } from 'lucide-react'
+import { motion } from 'motion/react'
+import { Nova } from '../../components/nova/Nova'
+import { useNova } from '../../components/nova/nova-context'
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import clsx from 'clsx'
@@ -10,9 +13,9 @@ import { provenance } from './providers'
 import { RichText } from './RichText'
 
 const SUGGESTIONS = [
-  { text: 'How should I plan a focused study week?', hint: 'General: may use free cloud AI' },
+  { text: 'How should I plan a focused study week?', hint: 'General question: may use free cloud AI' },
   { text: 'When is my electricity bill due?', hint: 'Uses your documents: stays on this device' },
-  { text: 'Remember that I prefer meetings after 11 am', hint: 'Saves to Personal Memory' },
+  { text: 'Remember that I prefer meetings after 11 am', hint: 'Saves to My Memory' },
 ]
 
 interface Pending {
@@ -42,6 +45,10 @@ export function AssistantPage() {
   const abort = useRef<AbortController | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  const { busy, flash } = useNova()
+  // Nova thinks only while a reply is really on its way.
+  const answering = pending !== null
+  useEffect(() => (answering ? busy('thinking', 'Thinking about your question…') : undefined), [answering, busy])
 
   // Load a selected conversation into the local message list.
   const loadedId = thread.data?.conversation.id
@@ -119,6 +126,7 @@ export function AssistantPage() {
             if (p) setMessages((m) => [...m, p.user, reply])
           } else if (name === 'error') {
             setError((data as { message: string }).message)
+            flash('error', 'Oops, I couldn’t answer that one. Let’s try again.')
             const p = pendingRef.current
             setPending(null)
             if (p) setMessages((m) => [...m, p.user])
@@ -127,7 +135,10 @@ export function AssistantPage() {
         ctrl.signal,
       )
     } catch (e) {
-      if (!(e instanceof DOMException && e.name === 'AbortError')) setError(errorMessage(e))
+      if (!(e instanceof DOMException && e.name === 'AbortError')) {
+        setError(errorMessage(e))
+        flash('error', 'Oops, something went wrong. Let’s try again.')
+      }
       const p = pendingRef.current
       setPending(null)
       if (p && p.user.id.startsWith('tmp-')) setDraft(content) // never lose what was typed
@@ -159,19 +170,19 @@ export function AssistantPage() {
   }
 
   const s = status.data
-  const localProblem = s && (!s.local.reachable ? 'The on-device model (Ollama) isn’t running, so private questions can’t be answered right now. Start Ollama and refresh.' : !s.local.chatModelInstalled ? `The on-device model ${s.local.chatModel} isn’t installed.` : null)
+  const localProblem = s && (!s.local.reachable ? 'NOVA’s on-device AI isn’t running, so private questions can’t be answered right now. Start Ollama on this computer, then refresh.' : !s.local.chatModelInstalled ? `The on-device model ${s.local.chatModel} isn’t installed.` : null)
   const anyCloud = s?.cloud.some((c) => c.configured)
   const list = conversations.data?.items ?? []
   const showEmpty = messages.length === 0 && !pending && !(activeId && thread.loading)
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-3.5rem)] max-w-[1200px] flex-col px-4 py-6 sm:px-6 lg:px-8">
-      <PageHeader title="AI Assistant" icon={Sparkles} description="Private questions are answered on this device. General ones may use free cloud AI, with nothing personal attached."
+    <div className="mx-auto flex h-[calc(100dvh-9rem)] max-w-[1200px] flex-col px-4 py-5 sm:px-6 lg:h-[calc(100dvh-4rem)] lg:px-8">
+      <PageHeader title="Chat with NOVA" icon={MessageCircleHeart} tint="pink" description="Your personal AI companion. Private questions stay on this device; general ones may use free cloud AI, with nothing personal attached."
         actions={<Button icon={MessageSquarePlus} onClick={newChat}>New chat</Button>} />
 
       <div className="mt-5 grid min-h-0 flex-1 gap-4 lg:grid-cols-[260px_1fr]">
         <Card className="hidden min-h-0 flex-col overflow-hidden lg:flex">
-          <h2 className="border-b border-border px-3 py-2.5 text-xs font-medium text-fg-subtle">Conversations</h2>
+          <h2 className="border-b border-border px-4 py-3 font-display text-sm font-extrabold text-fg">Your chats</h2>
           <nav aria-label="Conversations" className="min-h-0 flex-1 overflow-y-auto p-1.5">
             {conversations.loading && !conversations.data ? (
               <p className="px-2 py-3 text-xs text-fg-subtle">Loading…</p>
@@ -182,7 +193,7 @@ export function AssistantPage() {
                 {list.map((c) => (
                   <li key={c.id} className="group flex items-center gap-1">
                     <button type="button" onClick={() => open(c.id)} aria-current={c.id === activeId ? 'page' : undefined}
-                      className={clsx('flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs', c.id === activeId ? 'bg-surface-2 text-fg' : 'text-fg-muted hover:bg-surface-2')}>
+                      className={clsx('flex min-w-0 flex-1 items-center gap-2 rounded-xl px-2.5 py-2 text-left text-sm', c.id === activeId ? 'bg-pink/60 font-semibold text-fg' : 'text-fg-muted hover:bg-surface-2')}>
                       {c.dataClass === 'PERSONAL' ? <Lock className="size-3 shrink-0 text-success" aria-label="Private" /> : <Cloud className="size-3 shrink-0 text-fg-subtle" aria-label="General" />}
                       <span className="truncate">{c.title}</span>
                     </button>
@@ -209,13 +220,19 @@ export function AssistantPage() {
               <LoadingCard rows={4} />
             ) : showEmpty ? (
               <div className="flex h-full flex-col items-center justify-center">
-                <EmptyState icon={Sparkles} title="Ask NOVA" description={anyCloud ? 'Questions about your documents, money, tasks or memory stay on this device.' : 'Every answer is produced on this device. Add free API keys to .env to use cloud AI for general questions.'} />
-                <ul className="mt-4 grid w-full max-w-xl gap-2 sm:grid-cols-3">
+                <EmptyState
+                  icon={MessageCircleHeart}
+                  tint="pink"
+                  art={<Nova mood="happy" size={104} decorative />}
+                  title="Hey! What can I help with?"
+                  description={anyCloud ? 'Questions about your documents, money, tasks or memory stay on this device.' : 'Every answer is produced on this device. Add free API keys to .env to use cloud AI for general questions.'}
+                />
+                <ul className="mt-2 grid w-full max-w-2xl gap-2 sm:grid-cols-3">
                   {SUGGESTIONS.map((sg) => (
                     <li key={sg.text}>
-                      <button type="button" onClick={() => void send(sg.text)} className="h-full w-full rounded-lg border border-border p-3 text-left text-xs text-fg hover:bg-surface-2">
+                      <button type="button" onClick={() => void send(sg.text)} className="h-full w-full rounded-2xl bg-pink/45 p-3.5 text-left text-sm font-semibold text-fg transition-transform hover:-translate-y-0.5 hover:bg-pink/70 dark:bg-pink/25">
                         {sg.text}
-                        <span className="mt-1 block text-2xs text-fg-subtle">{sg.hint}</span>
+                        <span className="mt-1 block text-xs font-normal text-fg-subtle">{sg.hint}</span>
                       </button>
                     </li>
                   ))}
@@ -228,10 +245,13 @@ export function AssistantPage() {
                   <>
                     <Message m={pending.user} />
                     <li className="flex gap-3" aria-busy="true">
-                      <AssistantAvatar local={pending.dataClass !== 'GENERAL'} />
-                      <div className="min-w-0 flex-1 text-[13.5px] leading-relaxed text-fg-muted">
+                      <AssistantAvatar thinking />
+                      <div className="min-w-0 flex-1 text-sm leading-relaxed text-fg">
                         {pending.text ? <RichText text={pending.text} /> : (
-                          <p className="text-fg-subtle">{pending.dataClass === 'PERSONAL' ? 'Thinking on this device… this can take a little while.' : 'Thinking…'}</p>
+                          <div className="flex items-center gap-2 pt-1.5">
+                            <TypingDots />
+                            <p className="text-sm text-fg-subtle">{pending.dataClass === 'PERSONAL' ? 'Thinking on this device… this can take a little while.' : 'Thinking…'}</p>
+                          </div>
                         )}
                       </div>
                     </li>
@@ -242,12 +262,12 @@ export function AssistantPage() {
             <div ref={endRef} />
           </div>
 
-          <form onSubmit={onSubmit} className="border-t border-border p-3">
+          <form onSubmit={onSubmit} className="border-t border-border bg-surface-2/40 p-3">
             {error && <div className="mb-2"><InlineAlert>{error}</InlineAlert></div>}
             <div role="status" aria-live="polite" className="sr-only">{pending ? 'NOVA is answering' : ''}</div>
             <div className="flex items-end gap-2">
               <Textarea ref={inputRef} aria-label="Message NOVA" placeholder="Ask anything…" rows={2} maxLength={4000} value={draft}
-                onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} className="max-h-40 min-h-[44px] resize-none" />
+                onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} className="max-h-40 min-h-[48px] resize-none rounded-2xl" />
               {pending ? (
                 <Button icon={Square} onClick={stop} aria-label="Stop answering">Stop</Button>
               ) : (
@@ -272,10 +292,21 @@ export function AssistantPage() {
   )
 }
 
-function AssistantAvatar({ local }: { local: boolean }) {
+function AssistantAvatar({ thinking = false }: { thinking?: boolean }) {
   return (
-    <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent">
-      {local ? <Cpu className="size-3.5" aria-hidden /> : <Sparkles className="size-3.5" aria-hidden />}
+    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-pink/60 dark:bg-pink/30">
+      <Nova mood={thinking ? 'thinking' : 'happy'} size={30} decorative />
+    </span>
+  )
+}
+
+/** Typing indicator: three soft dots. Reduced motion shows them still. */
+function TypingDots() {
+  return (
+    <span className="flex gap-1" aria-hidden>
+      {[0, 1, 2].map((i) => (
+        <motion.span key={i} className="size-2 rounded-full bg-pink-ink/60" animate={{ y: [0, -4, 0], opacity: [0.5, 1, 0.5] }} transition={{ duration: 0.9, repeat: Infinity, delay: i * 0.15 }} />
+      ))}
     </span>
   )
 }
@@ -285,16 +316,16 @@ function Message({ m }: { m: ChatMessageView }) {
   if (m.role === 'USER') {
     return (
       <li className="flex justify-end">
-        <div className="max-w-[85%] whitespace-pre-wrap rounded-lg bg-surface-2 px-3 py-2 text-[13.5px] text-fg">{m.content}</div>
+        <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-accent px-4 py-2.5 text-sm text-accent-fg">{m.content}</div>
       </li>
     )
   }
   const p = provenance(m)
   return (
     <li className="flex gap-3">
-      <AssistantAvatar local={p.local} />
+      <AssistantAvatar />
       <div className="min-w-0 flex-1">
-        <div className="text-[13.5px] leading-relaxed text-fg-muted">
+        <div className="text-sm leading-relaxed text-fg">
           <RichText text={m.content} onCite={m.sources.length ? (n) => setOpenSource(n) : undefined} />
         </div>
         {m.sources.length > 0 && (

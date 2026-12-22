@@ -1,5 +1,6 @@
 import { BrainCircuit, Check, Lock, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { Nova } from '../../components/nova/Nova'
 import { Badge, Button, Card, EmptyState, ErrorState, Field, IconButton, InlineAlert, LoadingCard, PageHeader, Select, Textarea } from '../../components/ui/primitives'
 import { api, errorMessage } from '../../lib/api'
 import { formatDate } from '../../lib/format'
@@ -67,7 +68,7 @@ export function MemoryPage() {
 
   return (
     <div className="mx-auto max-w-[820px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-      <PageHeader title="Personal Memory" icon={BrainCircuit} description="What NOVA knows about you, all in one place. Only the on-device model ever reads it." />
+      <PageHeader title="My Memory" icon={BrainCircuit} tint="sky" description="Everything NOVA remembers for you, in one place. Only NOVA’s on-device AI ever reads it." />
 
       <Card className="mt-6 p-4">
         <form onSubmit={add} className="space-y-3">
@@ -100,7 +101,7 @@ export function MemoryPage() {
         ) : error ? (
           <Card><ErrorState description={errorMessage(error)} onRetry={reload} /></Card>
         ) : items.length === 0 ? (
-          <Card><EmptyState icon={BrainCircuit} title={data?.length ? 'Nothing in this category' : 'NOVA doesn’t remember anything yet'} description="Memories help the assistant answer personal questions, like birthdays, preferences and routines." /></Card>
+          <Card><EmptyState icon={BrainCircuit} tint="sky" art={data?.length ? undefined : <Nova mood="thinking" size={80} decorative />} title={data?.length ? 'Nothing in this category' : 'NOVA doesn’t remember anything yet'} description="Memories help the assistant answer personal questions, like birthdays, preferences and routines." /></Card>
         ) : (
           <Card>
             <ul className="divide-y divide-border">

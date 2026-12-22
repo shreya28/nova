@@ -1,6 +1,8 @@
 import clsx from 'clsx'
-import { Bot, Check, ChevronDown, History, Pause, Play, Plus, ShieldCheck, Trash2, Workflow, X, Zap } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { Bot, Check, ChevronDown, History, Pause, Play, Plus, ShieldCheck, Sparkles, Trash2, Workflow, X, Zap, type LucideIcon } from 'lucide-react'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { Nova } from '../../components/nova/Nova'
+import { tintClasses, type Tint } from '../../components/ui/tints'
 import { useSession } from '../../app/session'
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, IconButton, InlineAlert, Input, LoadingCard, PageHeader, Select } from '../../components/ui/primitives'
 import { api, errorMessage } from '../../lib/api'
@@ -132,7 +134,8 @@ export function AutomationsPage() {
       <PageHeader
         title="Automations"
         icon={Workflow}
-        description="Simple rules that act for you when something happens or at a set time. They only act inside NOVA and never send anything outside it."
+        tint="butter"
+        description="Let NOVA handle repetitive things. Automations act only inside NOVA and never send anything outside it."
         actions={!editing && <Button variant="primary" icon={Plus} onClick={() => setEditing({ draft: blank })}>New automation</Button>}
       />
 
@@ -160,7 +163,7 @@ export function AutomationsPage() {
         </Card>
       ) : list.data && list.data.length === 0 ? (
         <Card>
-          <EmptyState icon={Zap} title="No automations yet" description="Start from a template below, or build your own." />
+          <EmptyState icon={Workflow} tint="butter" art={<Nova mood="happy" size={80} decorative />} title="No automations yet" description="Start from a template below, or build your own little recipe." />
           <div className="grid gap-3 border-t border-border p-4 sm:grid-cols-3">
             {templates.map((t) => (
               <button
@@ -260,12 +263,12 @@ function AutomationRow({ a, onChanged, onEdit }: { a: Automation; onChanged: () 
     <li>
       <Card className={clsx(paused && 'opacity-75')}>
         <div className="flex flex-wrap items-start gap-3 p-4">
-          <span className={clsx('mt-0.5 grid size-8 place-items-center rounded-lg', paused ? 'bg-surface-hover text-fg-subtle' : 'bg-accent/10 text-accent')}>
-            <Zap className="size-4" aria-hidden />
+          <span className={clsx('mt-0.5 grid size-10 place-items-center rounded-2xl', paused ? 'bg-surface-2 text-fg-faint' : 'bg-butter text-butter-ink')}>
+            <Zap className="size-5" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-[14px] font-semibold">{a.name}</h2>
+              <h2 className="font-display text-base font-extrabold">{a.name}</h2>
               <Badge tone={paused ? 'neutral' : 'success'}>{paused ? 'Paused' : 'On'}</Badge>
               {a.approvalMode === 'ASK' && <Badge tone="warning">Asks first</Badge>}
               {a.origin === 'AGENT' && (
@@ -275,11 +278,17 @@ function AutomationRow({ a, onChanged, onEdit }: { a: Automation; onChanged: () 
                 </Badge>
               )}
             </div>
-            <p className="mt-1 text-xs text-fg-muted">
-              <span className="font-medium text-fg">When</span> {describeTrigger(a).toLowerCase()}
-              {a.conditions.length > 0 && ` and ${a.conditions.map((c) => `${c.field} ${opLabels[c.op]} ${String(c.value)}`).join(' and ')}`}
-              <span className="font-medium text-fg"> then</span> {actionLabels[a.actionType].toLowerCase()}
-              {a.actionParams.title ? `: “${a.actionParams.title}”` : ''}
+            <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-fg-muted">
+              <span className="rounded-full bg-sky px-2.5 py-1 font-bold text-sky-ink">When</span>
+              <span>
+                {describeTrigger(a).toLowerCase()}
+                {a.conditions.length > 0 && ` and ${a.conditions.map((c) => `${c.field} ${opLabels[c.op]} ${String(c.value)}`).join(' and ')}`}
+              </span>
+              <span className="rounded-full bg-pink px-2.5 py-1 font-bold text-pink-ink">NOVA does</span>
+              <span>
+                {actionLabels[a.actionType].toLowerCase()}
+                {a.actionParams.title ? `: “${a.actionParams.title}”` : ''}
+              </span>
             </p>
             <p className="mt-1 text-xs text-fg-subtle">
               {a.lastRunAt ? `Last ran ${formatDate(a.lastRunAt, user.timezone)} ${formatTime(a.lastRunAt, user.timezone)}` : 'Hasn’t run yet'}
@@ -383,13 +392,15 @@ function Editor({ id, initial, catalog, onCancel, onSaved }: { id?: string; init
 
   return (
     <Card>
-      <CardHeader title={id ? 'Edit automation' : 'New automation'} description="When this happens, and these conditions hold, NOVA does this." />
+      <CardHeader tint="butter" icon={Workflow} title={id ? 'Edit automation' : 'New automation'} description="Build it like a little recipe: when this happens, NOVA does this, then lets you know." />
       <form onSubmit={save} className="space-y-4 border-t border-border p-5">
         <Field label="Name" htmlFor="auto-name">
           <Input id="auto-name" value={d.name} maxLength={100} required onChange={(e) => set({ name: e.target.value })} />
         </Field>
+        <ol className="space-y-0" aria-label="How this automation works">
+        <Block step="When" tint="sky" icon={Zap} hint="Something happens, or a time of day arrives.">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="When" htmlFor="auto-trigger">
+          <Field label="What happens" htmlFor="auto-trigger">
             <Select id="auto-trigger" value={d.triggerType === 'SCHEDULE' ? 'SCHEDULE' : d.triggerEvent} onChange={(e) => setTrigger(e.target.value)}>
               {(Object.keys(catalog.events) as TriggerEvent[]).map((t) => (
                 <option key={t} value={t}>
@@ -407,7 +418,7 @@ function Editor({ id, initial, catalog, onCancel, onSaved }: { id?: string; init
         </div>
 
         <fieldset className="space-y-2">
-          <legend className="text-xs font-medium">Only if (optional)</legend>
+          <legend className="text-xs font-bold text-fg-muted">Only if (optional)</legend>
           {d.conditions.map((c, i) => {
             const type = fields[c.field] ?? 'TEXT'
             const update = (patch: Partial<Condition>) => set({ conditions: d.conditions.map((x, j) => (j === i ? { ...x, ...patch } : x)) })
@@ -458,8 +469,10 @@ function Editor({ id, initial, catalog, onCancel, onSaved }: { id?: string; init
             </Button>
           )}
         </fieldset>
+        </Block>
 
-        <Field label="Then" htmlFor="auto-action">
+        <Block step="NOVA does" tint="pink" icon={Sparkles} hint="What NOVA does for you inside the app. Nothing is sent outside NOVA.">
+        <Field label="What NOVA does" htmlFor="auto-action">
           <Select id="auto-action" value={d.actionType} onChange={(e) => set({ actionType: e.target.value as ActionType })}>
             {catalog.actions
               .filter((a) => a !== 'BRIEFING' || d.triggerType === 'SCHEDULE')
@@ -501,13 +514,18 @@ function Editor({ id, initial, catalog, onCancel, onSaved }: { id?: string; init
           </div>
         )}
 
-        <label className="flex items-start gap-2.5 text-xs">
-          <input type="checkbox" className="mt-0.5" checked={d.approvalMode === 'ASK'} onChange={(e) => set({ approvalMode: e.target.checked ? 'ASK' : 'AUTO' })} />
+        </Block>
+
+        <Block step="Then" tint="mint" icon={Check} hint="How it reaches you. Every run is recorded in its history." last>
+        <label className="flex items-start gap-2.5 rounded-2xl bg-surface px-3.5 py-3 text-sm">
+          <input type="checkbox" className="mt-1 size-4 accent-[var(--color-accent)]" checked={d.approvalMode === 'ASK'} onChange={(e) => set({ approvalMode: e.target.checked ? 'ASK' : 'AUTO' })} />
           <span>
             Ask me before each run
-            <span className="block text-xs text-fg-subtle">You’ll see exactly what it will do and can approve or reject it.</span>
+            <span className="block text-xs text-fg-subtle">You’ll see exactly what it will do and can approve or reject it. Otherwise it runs by itself and you’ll find the result in your tasks or notifications.</span>
           </span>
         </label>
+        </Block>
+        </ol>
 
         {error && <InlineAlert>{error}</InlineAlert>}
         <div className="flex gap-2">
@@ -520,5 +538,23 @@ function Editor({ id, initial, catalog, onCancel, onSaved }: { id?: string; init
         </div>
       </form>
     </Card>
+  )
+}
+
+/** One step of the visual builder: a coloured badge on a connecting line, then its fields. */
+function Block({ step, tint, icon: Icon, hint, last = false, children }: { step: string; tint: Tint; icon: LucideIcon; hint: string; last?: boolean; children: ReactNode }) {
+  const t = tintClasses[tint]
+  return (
+    <li className="relative pb-5 pl-14 last:pb-0">
+      {!last && <span aria-hidden className="absolute top-11 bottom-0 left-[21px] w-0.5 rounded-full bg-border-strong" />}
+      <span className={clsx('absolute top-0 left-0 flex size-11 items-center justify-center rounded-2xl', t.bg, t.ink)}>
+        <Icon className="size-5" strokeWidth={2.4} aria-hidden />
+      </span>
+      <div className="rounded-card p-4" style={{ backgroundColor: `color-mix(in srgb, var(--nova-${tint}) 38%, transparent)` }}>
+        <p className={clsx('font-display text-sm font-black tracking-wide', t.ink)}>{step}</p>
+        <p className="mb-3 text-xs text-fg-subtle">{hint}</p>
+        <div className="space-y-4">{children}</div>
+      </div>
+    </li>
   )
 }
