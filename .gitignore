@@ -56,3 +56,10 @@ uploads/
 # Uploaded documents (local storage)
 backend/data/
 data/documents/
+
+# Phase 10 production secrets and backups
+infra/.env.prod
+backups/
+infra/.deploy-history
+infra/zap/zap-report.html
+infra/zap/zap-report.json

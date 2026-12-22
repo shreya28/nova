@@ -38,6 +38,9 @@ public class VectorStore {
 
     @Transactional
     public void replaceChunks(UUID userId, UUID documentId, List<NewChunk> chunks, Instant now) {
+        // The upload event and the retry pass can index the same new document at once: take turns per document
+        // (seed 9, distinct from the pipeline's lock) so the second writer replaces the chunks instead of colliding.
+        jdbc.query("select pg_advisory_xact_lock(hashtextextended(?, 9))", rs -> {}, documentId.toString());
         jdbc.update("delete from document_chunk where document_id = ? and user_id = ?", documentId, userId);
         for (NewChunk c : chunks) {
             jdbc.update("insert into document_chunk (id, user_id, document_id, ordinal, content, embedding, created_at) values (?, ?, ?, ?, ?, ?::vector, ?)",

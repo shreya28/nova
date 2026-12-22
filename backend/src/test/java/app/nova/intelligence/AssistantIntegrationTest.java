@@ -27,6 +27,7 @@ class AssistantIntegrationTest extends IntegrationTest {
 
     @Autowired ModelRouter router;
     @Autowired JdbcTemplate jdbc;
+    @Autowired app.nova.intelligence.infrastructure.VectorStore vectors;
 
     @BeforeEach
     void reset() {
@@ -266,5 +267,38 @@ class AssistantIntegrationTest extends IntegrationTest {
         for (String table : new String[] {"document_chunk", "memory_item", "conversation", "document_index"}) {
             assertThat(jdbc.queryForObject("select count(*) from " + table + " where user_id = ?::uuid", Long.class, userId)).as(table).isZero();
         }
+    }
+
+    @Test
+    void concurrentIndexingOfTheSameDocumentDoesNotCollide() throws Exception {
+        var c = registeredClient();
+        String docId = uploadText(c, "race.txt", "A short note used to check that two indexers can run at the same time.");
+        awaitIndexed(docId);
+        var userId = jdbc.queryForObject("select user_id from document where id = ?::uuid", java.util.UUID.class, docId);
+        var documentId = java.util.UUID.fromString(docId);
+        float[] v = new float[768];
+        v[0] = 1f;
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var start = new java.util.concurrent.CountDownLatch(1);
+            List<java.util.concurrent.Future<?>> writers = new ArrayList<>();
+            for (int w = 0; w < 2; w++) {
+                writers.add(pool.submit(() -> {
+                    start.await();
+                    for (int round = 0; round < 10; round++) {
+                        var chunks = List.of(new app.nova.intelligence.infrastructure.VectorStore.NewChunk(java.util.UUID.randomUUID(), 0, "part one", v),
+                                new app.nova.intelligence.infrastructure.VectorStore.NewChunk(java.util.UUID.randomUUID(), 1, "part two", v));
+                        vectors.replaceChunks(userId, documentId, chunks, java.time.Instant.now());
+                    }
+                    return null;
+                }));
+            }
+            start.countDown();
+            for (var f : writers) f.get(30, java.util.concurrent.TimeUnit.SECONDS); // throws if any writer hit a duplicate key
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(jdbc.queryForObject("select count(*) from document_chunk where document_id = ?", Integer.class, documentId)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("select status from document_index where document_id = ?", String.class, documentId)).isEqualTo("INDEXED");
     }
 }

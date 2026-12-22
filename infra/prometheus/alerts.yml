@@ -1,0 +1,28 @@
+# Alert rules, visible at http://localhost:9090/alerts. No Alertmanager: NOVA sends nothing outside this machine.
+groups:
+  - name: nova
+    rules:
+      - alert: BackendDown
+        expr: up{job="nova-backend"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: 'The NOVA backend is not responding to metrics scrapes.' }
+      - alert: HighServerErrorRate
+        expr: sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count[5m])), 0.001) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: 'More than 5% of API requests are failing with a server error.' }
+      - alert: SlowApi
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{uri!~".*/assistant/.*|.*/agents/runs.*"}[5m]))) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: '95th percentile API latency (excluding AI answers) is above 1 second.' }
+      - alert: PipelineFailures
+        expr: increase(nova_pipeline_runs_total{outcome="FAILED"}[30m]) > 0
+        labels: { severity: warning }
+        annotations: { summary: 'The document → bill pipeline has failed runs in the last 30 minutes.' }
+      - alert: JvmHeapHigh
+        expr: sum(jvm_memory_used_bytes{area="heap"}) / sum(jvm_memory_max_bytes{area="heap"}) > 0.9
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: 'Backend heap usage above 90% for 10 minutes.' }

@@ -201,5 +201,8 @@ class AuthIntegrationTest extends IntegrationTest {
         assertThat(health.header("X-Content-Type-Options")).isEqualTo("nosniff");
         assertThat(health.header("X-Correlation-Id")).isNotBlank();
         assertThat(newClient().get("/actuator/env").status()).isEqualTo(401);
+        // Metrics need sign-in on the API port. (In production they are served without a token only on the internal
+        // management port 8081; Spring Boot turns metric exporters off in tests, so that part is checked on the live stack.)
+        assertThat(newClient().get("/actuator/prometheus").status()).isEqualTo(401);
     }
 }
