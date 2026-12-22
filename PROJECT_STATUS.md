@@ -105,7 +105,7 @@ _Last updated: 22 Dec 2026_
 - **Shared laptop:** this machine is shared with other projects. When RAM runs out, Docker slows badly: image builds took up to 25 minutes, the backend took up to 264 s to start, and Docker Desktop failed once (fixed with `wsl --shutdown`). Under that pressure Kafka's single node can lose contact with itself and restart. Longer timeouts help but don't remove this; it recovers on its own.
 - **Old image start hang:** image `64f4222-dirty` sometimes hung at start; later images start reliably.
 - **Inline styles:** the CSP still allows inline styles (`style-src 'unsafe-inline'`), which the UI library needs.
-- **CI on GitHub:** checked after this push (see below).
+- **CI on GitHub:** not a limit any more. First run green on 22 Dec 2026 (run 51037352061): backend (full unit + Testcontainers suite), frontend, ML service, production images and secret scan all passed. This confirms the 6 local backend failures were caused by machine load.
 - **k6 outlier:** one 13.7 s request while the host CPU was saturated.
 - **Backup and rollback limits:**
   - Rollback needs the old images on this machine.
