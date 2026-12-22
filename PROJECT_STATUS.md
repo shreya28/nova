@@ -27,6 +27,7 @@ _Last updated: 22 Dec 2026_
   - Agents with the real `granite4.1:3b`: "How much will I spend this month?" → forecast ₹72,009 (range ₹66,539–₹78,419); "How much did I spend this month?" → actuals ₹66,538.90; "Am I overloaded this week?" → workload, not overloaded, 2 overdue; "What if I cut my dining spending by 30%?" → save about ₹863.49 a month; "Do I have any unusual expenses recently?" → the two flagged expenses.
   - ML service stopped: overview still 200 in 1.1 s, all results labelled RULES, one WARN in the log.
   - Accessibility (axe-core in the browser, WCAG 2.0–2.2 A/AA including contrast): 0 violations on Insights in light and dark.
+  - **Docker** (`docker compose --profile ml up -d ml-service`, built 22 Dec 2026): healthy; 401 without or with a wrong token; docs 404; runs as uid 10001 with a read-only filesystem (only `/tmp` writable), no Linux capabilities (CapEff 0), no-new-privileges, and the port bound to 127.0.0.1 only; 0 errors in its log. The backend's forecast, anomaly, priority and duration calls to the container all returned ML results.
 
 **Issues found and fixed during verification:**
 - Two independent technical audits (ML service, then backend). Fixed from them: a 20,000-row single-category request took 90 s (now about 1.4 s: medians computed once, constant features dropped); a partial first month inflated the forecast 6×; run-rate used on days 1–3; the duration gate passed when all estimates were equal; the request body was parsed before the token check; an empty or HTML reply from the ML service caused a 500; results labelled ML when no model produced them; workload double-counted overlapping meetings, counted past hours as free and could miss tasks; what-if divided by 3 even with one month of data; out-of-range dates returned 500.
@@ -38,7 +39,7 @@ _Last updated: 22 Dec 2026_
 **UNRESOLVED ISSUES / LIMITS:**
 - **Small personal datasets:** the models are honest but modest (60% priority accuracy in the live test), and "Pay gas bill" got Normal priority at 33% confidence because the model doesn't generalise across words it hasn't seen.
 - **Benchmarks use synthetic data only.** Accuracy for a real person is shown per user in the app, not claimed here. Gradient boosting (the XGBoost family) did poorly on these hashed word features; that says more about this feature set than about XGBoost in general. XGBoost isn't installed.
-- **The ML Docker image hasn't been built yet** (needs a base-image download, about 150 MB). It runs locally with `python run.py`. The base image tag isn't pinned to a digest.
+- The ML Docker image (567 MB) isn't pinned to a base-image digest, so a rebuild can pick up a newer `python:3.14-slim`.
 - Agents' read tools record model evaluations as a side effect (internal bookkeeping, not user data).
 - Cloud AI providers are still untested with real keys (unchanged from Phase 5).
 

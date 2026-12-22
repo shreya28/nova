@@ -1,4 +1,4 @@
-# NOVA ML service. Small, non-root image; listens on 8090 inside the container.
+# NOVA ML service. Non-root image (about 570 MB, mostly numpy/scipy/scikit-learn); listens on 8090 inside the container.
 FROM python:3.14-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 \
