@@ -15,7 +15,7 @@
 	<description>NOVA backend</description>
 	<properties>
 		<java.version>25</java.version>
-		<springdoc.version>3.3.0</springdoc.version>
+		<springdoc.version>3.3.1</springdoc.version>
 		<bouncycastle.version>1.87</bouncycastle.version>
 		<archunit.version>1.5.1</archunit.version>
 	</properties>
