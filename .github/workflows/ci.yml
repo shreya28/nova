@@ -31,7 +31,7 @@ jobs:
         run: ./mvnw -B -ntp verify
       - name: Test reports
         if: failure()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: backend-test-reports
           path: backend/target/surefire-reports
